@@ -50,6 +50,12 @@ public final class NativeMenus implements Listener {
         Component body;
         int x=128,y=72;
         double cursorX=128,cursorY=72;
+        /**
+         * The head rotation the cursor last followed. Paper fires a move event for a turn of the head only once it adds
+         * up to more than 10 degrees, which moved the cursor in jumps of about a slot; the server keeps the player's
+         * rotation from every packet, so the panel reads it each tick instead.
+         */
+        float yaw, pitch;
         List<Panel.Hover> highlights = List.of();
         boolean closeHover;
         boolean dirty=true;
@@ -100,6 +106,8 @@ public final class NativeMenus implements Listener {
         if(view==null) {
             player.closeInventory();
             view=new View(player);
+            view.yaw=player.getLocation().getYaw();
+            view.pitch=player.getLocation().getPitch();
             views.put(player.getUniqueId(),view);
             keepCatcher(view,player.getLocation());
         } else if(!view.panel.group().equals(panel.group())) {
@@ -126,6 +134,7 @@ public final class NativeMenus implements Listener {
         for(View view:List.copyOf(views.values())) {
             if(!available(view.player)) { close(view.player); continue; }
             if(ticks%20==0 && (view.catcher==null || !view.catcher.isValid())) keepCatcher(view,view.player.getLocation());
+            follow(view);
             if(ticks%80==0) { draw(view); continue; }
             if(!view.dirty) continue;
             view.dirty=false;
@@ -186,9 +195,15 @@ public final class NativeMenus implements Listener {
         View v=views.get(event.getPlayer().getUniqueId());
         if(v==null || event instanceof PlayerTeleportEvent) return;
         if(event.hasChangedPosition() && (v.catcher!=null || !v.catcherRefused)) keepCatcher(v,event.getTo());
-        if(!event.hasChangedOrientation()) return;
-        double dx=Math.IEEEremainder(event.getTo().getYaw()-event.getFrom().getYaw(),360);
-        double dy=event.getTo().getPitch()-event.getFrom().getPitch();
+    }
+    /** Moves the cursor by the head's turn since the last tick: two canvas pixels per degree. */
+    private static void follow(View v) {
+        Location look=v.player.getLocation();
+        double dx=Math.IEEEremainder(look.getYaw()-v.yaw,360);
+        double dy=look.getPitch()-v.pitch;
+        if(dx==0 && dy==0) return;
+        v.yaw=look.getYaw();
+        v.pitch=look.getPitch();
         v.cursorX=Math.clamp(v.cursorX+dx*2,0,255);
         v.cursorY=Math.clamp(v.cursorY+dy*2,0,143);
         int x=(int)Math.round(v.cursorX), y=(int)Math.round(v.cursorY);
@@ -196,6 +211,8 @@ public final class NativeMenus implements Listener {
     }
     private void click(View v,boolean right) {
         if(!available(v.player)) { close(v.player); return; }
+        // A click between two ticks aims where the head is now.
+        follow(v);
         if(v.lastClick==ticks) return;
         v.lastClick=ticks;
         if(PanelText.closeAt(v.x,v.y)) { close(v.player); return; }

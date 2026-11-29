@@ -25,7 +25,7 @@ final class PanelText {
     static Component render(Panel panel, int x, int y) {
         var result = base();
         StringBuilder line = new StringBuilder();
-        stamp(line,-128,PanelPack.background(panel.shop,panel.selected,panel.tabs),PanelPack.advance(256));
+        stamp(line,-128,PanelPack.background(panel),PanelPack.advance(256));
         result.append(Component.text(titleSpan(line)));
         PixelImage foreground = new PixelImage(256,144);
         for (Panel.Hover hover : panel.hovers) {
@@ -55,9 +55,18 @@ final class PanelText {
         PanelPack.Icon icon = PanelPack.ICONS.get(index);
         for (int face = 0; face < icon.faces(); face++) {
             StringBuilder glyphs = new StringBuilder();
-            stamp(glyphs,item.x()-128,PanelPack.icon(index,face,item.y()),PanelPack.advance(icon.columns()));
-            int marker = icon.cube() ? PanelColours.cubeMarker(face, item.y() % 4) : PanelColours.iconMarker(item.y() % 4);
-            result.append(Component.text(titleSpan(glyphs), TextColor.color(marker)));
+            stamp(glyphs,item.x()-128,PanelPack.icon(index,face,item.y()),PanelPack.advance(icon.ink(face)));
+            int tint = icon.tint(face).colour(item.tint());
+            if (tint < 0) {
+                int marker = icon.cube() ? PanelColours.cubeMarker(face, item.y() % 4) : PanelColours.iconMarker(item.y() % 4);
+                result.append(Component.text(titleSpan(glyphs), TextColor.color(marker)));
+            } else {
+                // A tinted texture keeps the tint as its colour; the marks around it tell the shader the row and face.
+                int shape = icon.cube() ? face : 3;
+                String marked = PanelPack.glyph(PanelPack.tintStart(shape, item.y())) + glyphs
+                    + PanelPack.glyph(PanelPack.tintEnd(shape, item.y()));
+                result.append(Component.text(titleSpan(new StringBuilder(marked)), TextColor.color(PanelColours.tint(tint))));
+            }
         }
     }
     static boolean closeAt(int x,int y) { return x>=227 && x<238 && y>=41 && y<52; }

@@ -58,21 +58,41 @@ class PanelPackTest {
                 assertEquals(29.0 / 256, spaces.get(PanelPack.glyph(PanelPack.runStart(2, 5))).getAsDouble() * 4);
                 assertEquals(0.0, spaces.get(PanelPack.glyph(PanelPack.runStart(2, 5))).getAsDouble()
                         + spaces.get(PanelPack.glyph(PanelPack.runEnd(2, 5))).getAsDouble());
+                // A tinted layer of a flat sprite (face 3) on row 1 of its group lands at (40 + 40 + 12 + 1)/256.
+                assertEquals(53.0 / 256, spaces.get(PanelPack.glyph(PanelPack.tintStart(3, 1))).getAsDouble() * 4);
+                assertEquals(0.0, spaces.get(PanelPack.glyph(PanelPack.tintStart(3, 1))).getAsDouble()
+                        + spaces.get(PanelPack.glyph(PanelPack.tintEnd(3, 1))).getAsDouble());
             }
             if (provider.has("chars")) {
                 for (var row : provider.getAsJsonArray("chars")) {
-                    row.getAsString().codePoints().forEach(code -> assertNull(glyphs.put(code, provider)));
+                    // Code 0 fills the rows of an animated texture's other frames; the game skips it.
+                    row.getAsString().codePoints().filter(code -> code != 0).forEach(code -> assertNull(glyphs.put(code, provider)));
                 }
             }
         }
+        // Every icon at every height it is drawable has a glyph on that row; the item table only on the grid rows.
+        int drawn = 0;
         for (int y : new int[]{53, 54, 73, 83, 92, 116}) {
             for (int index = 0; index < PanelPack.ICONS.size(); index++) {
-                var sprite = glyphs.get(PanelPack.icon(index, y));
-                assertNotNull(sprite);
-                int top = 60 - 4 * sprite.get("ascent").getAsInt() + y % 4;
-                assertEquals(y, top);
+                PanelPack.Icon icon = PanelPack.ICONS.get(index);
+                if (!PanelPack.drawable(icon.id(), y)) continue;
+                for (int face = 0; face < icon.faces(); face++) {
+                    var sprite = glyphs.get(PanelPack.icon(index, face, y));
+                    assertNotNull(sprite, icon.id() + " at " + y);
+                    assertEquals("minecraft:" + icon.texture(face) + ".png", sprite.get("file").getAsString());
+                    int top = 60 - 4 * sprite.get("ascent").getAsInt() + y % 4;
+                    assertEquals(y, top);
+                    drawn++;
+                }
             }
         }
+        assertTrue(drawn > 3000, "the item table is in the font: " + drawn);
+        assertTrue(PanelPack.drawable("diamond_pickaxe", 53) && PanelPack.drawable("oak_log", 83));
+        assertTrue(!PanelPack.drawable("diamond_pickaxe", 73) && PanelPack.drawable("stone", 73));
+        // An animated texture keeps one row per frame; only the first frame has a glyph.
+        var magma = glyphs.get(PanelPack.icon(PanelPack.iconIndex("magma_block"), 0, 53));
+        assertEquals(3, magma.getAsJsonArray("chars").size());
+        assertEquals("\u0000", magma.getAsJsonArray("chars").get(1).getAsString());
         for (int alpha : new int[]{56, 128, 242, 255}) {
             assertNotNull(glyphs.get(PanelPack.run(143, 7, PanelPack.opacity(alpha))));
         }
@@ -95,6 +115,163 @@ class PanelPackTest {
             for (int x : new int[]{0, 127, 6 * 128 + 64, 8 * 128 - 1}) assertEquals(255, strips.getRGB(x, y) >>> 24);
         }
         assertTrue(PanelColours.cubeMarker(2, 3) <= 0xfdfaff);
+    }
+
+    @Test
+    void tintedItemsKeepTheGamesColourOrTheItemsOwn() {
+        // Leaves are tinted on every face, a grass block only on top; cherry leaves have their own colours.
+        PanelPack.Icon leaves = PanelPack.ICONS.get(PanelPack.iconIndex("oak_leaves"));
+        for (int face = 0; face < 3; face++) assertEquals(0x48b518, leaves.tint(face).colour(-1));
+        assertEquals(0x48b518, leaves.tint(0).colour(0x123456), "a fixed tint ignores the item");
+        PanelPack.Icon grass = PanelPack.ICONS.get(PanelPack.iconIndex("grass_block"));
+        assertTrue(grass.tint(0).colour(-1) >= 0);
+        assertEquals(-1, grass.tint(1).colour(-1));
+        assertEquals(-1, PanelPack.ICONS.get(PanelPack.iconIndex("cherry_leaves")).tint(0).colour(-1));
+        // A potion is its tinted liquid under the bottle: the game's water blue, or the potion's own colour.
+        PanelPack.Icon potion = PanelPack.ICONS.get(PanelPack.iconIndex("potion"));
+        assertEquals(List.of("item/potion_overlay", "item/potion"), potion.textures());
+        assertEquals(0x385dc6, potion.tint(0).colour(-1));
+        assertEquals(0xf82423, potion.tint(0).colour(0xf82423));
+        assertEquals(-1, potion.tint(1).colour(0xf82423));
+        // Leather is dyed under its untinted overlay; white dye is drawn as the plain texture.
+        PanelPack.Icon boots = PanelPack.ICONS.get(PanelPack.iconIndex("leather_boots"));
+        assertEquals(List.of("item/leather_boots", "item/leather_boots_overlay"), boots.textures());
+        assertEquals(0xa06540, boots.tint(0).colour(-1));
+        assertEquals(-1, boots.tint(0).colour(0xffffff));
+        assertTrue(PanelPack.drawable("leather_boots", 116), "a hand-picked icon keeps every row with its layers");
+        // The marks fit between the run marks and the backgrounds.
+        assertTrue(PanelPack.tintStart(0, 0) > PanelPack.runEnd(3, 7) && PanelPack.tintEnd(3, 3) < 0xe500);
+
+        // Drawn: the liquid in the potion's colour inside its face and row marks, the bottle with the icon marker.
+        Panel panel = new Panel(true, 0, 1);
+        panel.item("potion", 0xf82423, 25, 53);
+        var parts = PanelText.body(panel).children().stream()
+            .map(part -> (net.kyori.adventure.text.TextComponent) part).toList();
+        assertEquals(0xf92621, PanelColours.tint(0xf82423), "the tint keeps its mark bits, 3/255 at most away");
+        var liquid = parts.stream().filter(part -> part.color() != null
+            && part.color().value() == PanelColours.tint(0xf82423)).toList();
+        assertEquals(1, liquid.size());
+        assertTrue(liquid.get(0).content().contains(PanelPack.glyph(PanelPack.tintStart(3, 53))));
+        assertTrue(parts.stream().anyMatch(part -> part.color() != null
+            && part.color().value() == PanelColours.iconMarker(53 % 4)));
+    }
+
+    /**
+     * The game advances each glyph by its own texture's painted width, and the space after an icon takes back the width
+     * the icon declares for that texture: a wrong width moves every later part of the panel sideways. Each texture has
+     * one width in every icon, and where the 26.2 client jar is installed, it is the width measured in the jar.
+     */
+    @Test
+    void everyIconTakesBackItsTexturesOwnWidth() throws IOException {
+        Map<String, Integer> inks = new HashMap<>();
+        for (PanelPack.Icon icon : PanelPack.ICONS) {
+            for (int face = 0; face < icon.faces(); face++) {
+                Integer before = inks.putIfAbsent(icon.texture(face), icon.ink(face));
+                if (before != null) assertEquals(before, icon.ink(face), icon.id() + " " + icon.texture(face));
+            }
+        }
+        Path jar = Path.of(System.getenv().getOrDefault("APPDATA", ""), ".minecraft", "versions", "26.2", "26.2.jar");
+        org.junit.jupiter.api.Assumptions.assumeTrue(Files.isRegularFile(jar), "no 26.2 client jar here");
+        try (var zip = new java.util.zip.ZipFile(jar.toFile())) {
+            for (var entry : inks.entrySet()) {
+                var file = zip.getEntry("assets/minecraft/textures/" + entry.getKey() + ".png");
+                assertNotNull(file, entry.getKey());
+                java.awt.image.BufferedImage image;
+                try (var input = zip.getInputStream(file)) { image = javax.imageio.ImageIO.read(input); }
+                int frame = Math.min(image.getWidth(), image.getHeight()), ink = 0;
+                for (int y = 0; y < frame; y++) {
+                    for (int x = 0; x < frame; x++) if ((image.getRGB(x, y) >>> 24) != 0) ink = Math.max(ink, x + 1);
+                }
+                assertEquals(Math.min(16, Math.round(ink * 16f / frame)), entry.getValue(), entry.getKey());
+            }
+        }
+    }
+
+    @Test
+    void theItemTableReadsTheSameWithWindowsLineEndsAndSkipsBrokenLines() {
+        String lf = "# header\noak_leaves\tcube\t16\t1,1,1\tblock/oak_leaves,block/oak_leaves,block/oak_leaves\ta\t"
+            + "c48b518,c48b518,c48b518\npotion\tflat\t12,13\t1,1\titem/potion_overlay,item/potion\t\tp385dc6,-\n";
+        String crlf = lf.replace("\n", "\r\n");
+        String broken = crlf + "stone\tcube\tsixteen\t1,1,1\tblock/stone,block/stone,block/stone\t\t-,-,-\r\n"
+            + "dirt\tcube\t16\t1,1,1\tblock/dirt,block/dirt,block/dirt\t\tz000000,-,-\r\n"
+            + "sand\tcube\t16\t1\tblock/sand\t\t-\r\n";
+        for (String text : List.of(lf, crlf, broken)) {
+            var rows = PanelPack.table(text);
+            assertEquals(List.of("oak_leaves", "potion"), rows.stream().map(row -> row.icon().id()).toList());
+            assertEquals(0x48b518, rows.get(0).icon().tint(2).colour(-1));
+            assertEquals(-1, rows.get(1).icon().tint(1).colour(-1));
+            assertEquals(List.of(12, 13), rows.get(1).icon().inks());
+        }
+    }
+
+    @Test
+    void anItemWithoutAnIconAtThatHeightIsDrawnAsABarrier() {
+        Panel panel = new Panel(true, 0, 1);
+        panel.item("diamond_pickaxe", 25, 53);
+        panel.item("diamond_pickaxe", 25, 73);
+        panel.item("not_an_item", 25, 83);
+        var items = panel.paints.stream().map(paint -> ((Panel.Item) paint).id()).toList();
+        assertEquals(List.of("diamond_pickaxe", "barrier", "barrier"), items);
+    }
+
+    @Test
+    void theAuctionScreensHaveTheirOwnBackgroundsAndTheShopAndMissionsKeepTheirs() {
+        Set<Integer> codes = new HashSet<>();
+        for (int count = 0; count <= 7; count++) {
+            for (int selected = -1; selected < count; selected++) assertTrue(codes.add(PanelPack.background(new Panel(true, selected, count))));
+        }
+        for (int selected = -1; selected < 2; selected++) assertTrue(codes.add(PanelPack.background(new Panel(false, selected, 2))));
+        for (int selected = -1; selected < Panel.AUCTION_TABS; selected++) {
+            for (boolean detail : new boolean[]{false, true}) {
+                assertTrue(codes.add(PanelPack.background(new Panel(Panel.Kind.AUCTIONS, selected, Panel.AUCTION_TABS, detail))));
+            }
+        }
+        // The shop and mission codes are the ones the #48 pack used.
+        assertEquals(0xe500 + 3 * 9 + 2, PanelPack.background(new Panel(true, 1, 3)));
+        assertEquals(0xe500 + 80 + 2, PanelPack.background(new Panel(false, 1, 2)));
+        // The browse grid has the shop's slots; the detail page does not.
+        PixelImage grid = new Panel(Panel.Kind.AUCTIONS, 0, Panel.AUCTION_TABS, false).background();
+        PixelImage detail = new Panel(Panel.Kind.AUCTIONS, 0, Panel.AUCTION_TABS, true).background();
+        assertEquals(PixelImage.rgb(0x1d1d1b), grid.get(30, 60));
+        assertTrue(detail.get(30, 60) != grid.get(30, 60));
+        assertThrows(IllegalArgumentException.class, () -> new Panel(Panel.Kind.AUCTIONS, 0, 2, false));
+        assertThrows(IllegalArgumentException.class, () -> new Panel(Panel.Kind.SHOP, 0, 3, true));
+        assertEquals("auctions", new Panel(Panel.Kind.AUCTIONS, 0, Panel.AUCTION_TABS, false).group());
+    }
+
+    @Test
+    void tallTooltipsAndDisabledButtonsOnlyUseColoursTheShaderDraws() {
+        Set<Integer> known = knownColours();
+        for (int lines = 1; lines <= ScreenArt.TOOLTIP_LINES; lines++) {
+            PixelImage tip = ScreenArt.tooltip(java.util.Collections.nCopies(lines, "Xy"),
+                    java.util.Collections.nCopies(lines, ScreenArt.GRAY));
+            assertKnown(tip, known, lines + " lines");
+        }
+        assertThrows(IllegalArgumentException.class, () -> ScreenArt.tooltip(java.util.Collections.nCopies(11, "X"),
+                java.util.Collections.nCopies(11, ScreenArt.GRAY)));
+        PixelImage disabled = ScreenArt.fitted(new PixelImage(58, 11).button(0, 0, 58, 11, 0x1b1b19, 0x0c0c0b, 0x56544f),
+                "Reclamar todo", 0xFF555555);
+        assertKnown(disabled, known, "disabled button");
+        PixelImage hovered = ScreenArt.fitted(new PixelImage(46, 11).button(0, 0, 46, 11, 0x77777a, 0xa0a09c, 0x3a3a38),
+                "Publicar", ScreenArt.WHITE);
+        assertKnown(hovered, known, "hovered button");
+    }
+
+    private static Set<Integer> knownColours() {
+        Set<Integer> known = new HashSet<>();
+        Matcher cases = Pattern.compile("case (\\d+):").matcher(PanelColours.shaderCases());
+        while (cases.find()) known.add(PanelColours.marker(Integer.parseInt(cases.group(1))));
+        return known;
+    }
+
+    private static void assertKnown(PixelImage image, Set<Integer> known, String what) {
+        for (int y = 0; y < image.height(); y++) {
+            for (int x = 0; x < image.width(); x++) {
+                int argb = image.get(x, y);
+                if ((argb >>> 24) != 0) assertTrue(known.contains(argb & 0xffffff),
+                        what + ": " + Integer.toHexString(argb & 0xffffff) + " at " + x + "," + y);
+            }
+        }
     }
 
     @Test

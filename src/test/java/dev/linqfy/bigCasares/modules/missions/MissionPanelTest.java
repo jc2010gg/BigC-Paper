@@ -40,6 +40,10 @@ class MissionPanelTest {
         assertEquals("tuff", MissionPanel.icon(mission, Set.of("tuff", "bundle", "paper")::contains));
         assertEquals("bundle", MissionPanel.icon(mission, Set.of("bundle", "paper")::contains));
         assertEquals("paper", MissionPanel.icon(mission, Set.of("paper")::contains));
+        // A material that only has an icon on the shop grid rows keeps the type's own icon on a mission row.
+        var ore = mission("ore", Map.of("material", "DIAMOND_ORE"));
+        assertEquals("diamond_ore", MissionPanel.icon(ore, id -> dev.linqfy.bigCasares.modules.tideframe.Panel.drawsItem(id, 53)));
+        assertEquals("bundle", MissionPanel.icon(ore, id -> dev.linqfy.bigCasares.modules.tideframe.Panel.drawsItem(id, 92)));
     }
 
     private MissionDefinition mission(String id, Map<String, Object> params) {

@@ -64,7 +64,8 @@ final class MissionPanel {
         MissionDefinition definition = mission.definition();
         MissionProgressSnapshot progress = mission.snapshot();
         panel.image(PLATE, 20, y);
-        panel.item(icon(definition, Panel::knowsItem), 21, y + 1);
+        // Most items only have an icon on the shop grid rows: the mission rows fall back to the type's own icon.
+        panel.item(icon(definition, id -> Panel.drawsItem(id, y + 1)), 21, y + 1);
         String reward = FONT.fit("$ " + ScreenArt.amount(definition.reward()), 61);
         int rewardStart = 232 - FONT.width(reward);
         panel.text(FONT.fit(definition.title(), rewardStart - 45), 42, y + 2, ScreenArt.WHITE);

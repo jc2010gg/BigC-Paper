@@ -30,6 +30,8 @@ public final class ScreenArt {
     public static final int GREEN = 0xFF55FF55;
     public static final int RED = 0xFFFF5555;
     public static final int AQUA = 0xFF55FFFF;
+    /** The tallest tooltip a panel may draw; the shader knows the rim colours of every height up to it. */
+    public static final int TOOLTIP_LINES = 10;
     private static final int EDGE = PixelImage.rgb(0x150d06);
     private static final int PLANK = PixelImage.rgb(0x6c4521);
     private static final int PLANK_LIGHT = PixelImage.rgb(0x96622e);
@@ -115,6 +117,7 @@ public final class ScreenArt {
 
     /** A tooltip like the game's: near-black plate, purple rim, one line of text every 10 px. */
     public static PixelImage tooltip(List<String> texts, List<Integer> colours) {
+        if (texts.size() > TOOLTIP_LINES) throw new IllegalArgumentException("A tooltip has at most " + TOOLTIP_LINES + " lines");
         PixelFont font = PixelFont.get();
         int textWidth = 0;
         for (String text : texts) {

@@ -12,6 +12,15 @@ final class PanelColours {
         return (rgb & 0xffffff) ^ 0x010204;
     }
 
+    /**
+     * A tinted icon's colour: the tint with the two low bits of each channel set to 01, 10, 01, which the shader also
+     * requires, so text of something else that happens to sit at a tinted glyph's shift is left alone. The change is at
+     * most 3/255 per channel.
+     */
+    static int tint(int rgb) {
+        return (rgb & 0xfcfcfc) | 0x010201;
+    }
+
     static int iconMarker(int offset) {
         return 0xfdfaf0 + offset;
     }
@@ -32,7 +41,8 @@ final class PanelColours {
         }
         collect(colours, ScreenArt.closeHover());
         collect(colours, new PixelImage(11, 11).button(0, 0, 11, 11));
-        for (int lines = 1; lines <= 3; lines++) {
+        // The rim of a tooltip is a gradient over its height: every height a panel draws needs its own colours.
+        for (int lines = 1; lines <= ScreenArt.TOOLTIP_LINES; lines++) {
             collect(colours, ScreenArt.tooltip(Collections.nCopies(lines, "X"),
                     Collections.nCopies(lines, ScreenArt.WHITE)));
         }

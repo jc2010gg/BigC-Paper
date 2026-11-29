@@ -68,16 +68,26 @@ void main() {
 #ifdef IS_GUI
     ivec3 rgb = ivec3(round(Color.rgb * 255.0));
     int face = -1;
-    // Panel glyphs sit 40/256 of a GUI pixel right of the grid; a run sits (48 + 8 * (row % 4) + power) / 256 right.
+    // Panel glyphs sit 40/256 of a GUI pixel right of the grid; a run sits (48 + 8 * (row % 4) + power) / 256 right,
+    // and a tinted icon glyph (80 + 4 * face + row % 4) / 256, face 3 being a flat sprite.
     float shift = fract(position.x) * 256.0;
     int kind = int(shift);
-    int offset = shift == float(kind) && (kind == 40 || kind >= 48 && kind < 80) ? panelOffset(rgb, face) : -1;
+    int offset = -1;
+    if (shift == float(kind) && (kind == 40 || kind >= 48 && kind < 80)) {
+        offset = panelOffset(rgb, face);
+    } else if (shift == float(kind) && kind >= 80 && kind < 96
+            && (rgb.r & 3) == 1 && (rgb.g & 3) == 2 && (rgb.b & 3) == 1) {
+        // The colour is the tint itself (leaves, dyed leather, a potion), marked in its low bits, so it stays as the
+        // vertex colour.
+        offset = (kind - 80) % 4;
+        face = (kind - 80) / 4 == 3 ? -1 : (kind - 80) / 4;
+    }
     if (offset >= 0) {
         vec2 viewport = abs(2.0 / vec2(ProjMat[0][0], ProjMat[1][1]));
         float scale = min(viewport.x / 232.0, viewport.y / 130.0);
         position.x -= float(kind) / 256.0;
         position.y += float(offset + 2);
-        if (kind >= 48) {
+        if (kind >= 48 && kind < 80) {
             // A run's 128 x 64 cell is solid: cut the quad to the run's own row and width, so neighbouring runs
             // share exact edges instead of meeting at texel borders the sampler can round either way.
             int row = (kind - 48) / 8;

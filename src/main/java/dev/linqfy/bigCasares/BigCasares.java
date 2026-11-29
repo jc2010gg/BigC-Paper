@@ -500,6 +500,7 @@ public final class BigCasares extends JavaPlugin {
         var nativeMenus = tideframeUiModule.attach(this);
         this.missionModule.configureNativeMenus(nativeMenus);
         this.shopModule.configureNativeMenus(nativeMenus);
+        this.auctionHouseModule.configureNativeMenus(nativeMenus);
         this.missionModule.configureMenuTitleStyle(tideframeUiModule::style);
         this.shopModule.configureMenuTitleStyle(tideframeUiModule::style);
 
