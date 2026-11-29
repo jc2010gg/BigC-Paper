@@ -18,9 +18,11 @@ public final class Panel {
     record Item(String id, int tint, int x, int y) implements Paint {}
 
     /** Which screen: each has its own background art and closes as its own group. */
-    public enum Kind { SHOP, MISSIONS, AUCTIONS }
-    /** Tabs of the auction screens: browse, my listings, claims. */
+    public enum Kind { SHOP, MISSIONS, AUCTIONS, LIVE }
+    /** Tabs of the market screens (the {@code AUCTIONS} kind): browse, my listings, claims. */
     public static final int AUCTION_TABS = 3;
+    /** Tabs of the live auction ({@code /subastas}): the auction and the claims. */
+    public static final int LIVE_TABS = 2;
 
     final Kind kind;
     /** An auction detail page (buying one listing): the window without the product grid. */
@@ -39,6 +41,7 @@ public final class Panel {
     public Panel(Kind kind, int selectedTab, int tabCount, boolean detail) {
         if (tabCount < 0 || tabCount > ScreenArt.MAX_TABS || selectedTab < -1 || selectedTab >= tabCount
                 || kind == Kind.MISSIONS && tabCount != 2 || kind == Kind.AUCTIONS && tabCount != AUCTION_TABS
+                || kind == Kind.LIVE && tabCount != LIVE_TABS
                 || detail && kind != Kind.AUCTIONS) throw new IllegalArgumentException("Invalid menu tabs");
         this.kind = kind;
         this.detail = detail;
@@ -79,6 +82,7 @@ public final class Panel {
             case SHOP -> "shop";
             case MISSIONS -> "missions";
             case AUCTIONS -> "auctions";
+            case LIVE -> "live";
         };
     }
 
@@ -86,7 +90,7 @@ public final class Panel {
         List<Integer> positions = new ArrayList<>();
         for (int i = 0; i < tabs; i++) positions.add(ScreenArt.tabX(i));
         positions.add(ScreenArt.NAV_X);
-        int seed = switch (kind) { case SHOP -> 5; case MISSIONS -> 8; case AUCTIONS -> 11; };
+        int seed = switch (kind) { case SHOP -> 5; case MISSIONS -> 8; case AUCTIONS -> 11; case LIVE -> 13; };
         PixelImage base = ScreenArt.window(seed, positions);
         if (selected >= 0) ScreenArt.tab(base, ScreenArt.tabX(selected), true, seed);
         if (kind == Kind.SHOP) base.fill(126,41,60,11,0xff000000).outline(126,41,60,11,0xff7d7d79);

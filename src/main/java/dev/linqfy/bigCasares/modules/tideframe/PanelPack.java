@@ -36,7 +36,7 @@ public final class PanelPack {
      */
     static final int TINT_START = 0xe450;
     /** Bumped whenever the generated panel assets change, so an existing pack is rebuilt. */
-    private static final int ASSET_VERSION = 5;
+    private static final int ASSET_VERSION = 6;
     private static final int[] ICON_TOPS = {53, 54, 73, 83, 92, 116};
     /**
      * Rows of the product grid (shop and auctions). The icons of the item table are drawn only there, which keeps the
@@ -193,6 +193,7 @@ public final class PanelPack {
             case SHOP -> panel.tabs * 9 + selected;
             case MISSIONS -> 80 + selected;
             case AUCTIONS -> (panel.detail ? 95 : 90) + selected;
+            case LIVE -> 100 + selected;
         };
     }
     static int run(int y,int power,int opacity) { return 0x10000 + (opacity*144+y)*8+power; }
@@ -251,6 +252,9 @@ public final class PanelPack {
             for (boolean detail : new boolean[]{false, true}) {
                 addBackground(textures,providers,new Panel(Panel.Kind.AUCTIONS,selected,Panel.AUCTION_TABS,detail));
             }
+        }
+        for(int selected=-1;selected<Panel.LIVE_TABS;selected++) {
+            addBackground(textures,providers,new Panel(Panel.Kind.LIVE,selected,Panel.LIVE_TABS,false));
         }
         // Run cells are solid: the shader cuts each quad to its run's row and width, so runs meet edge to edge by
         // geometry, never at a texel border the sampler may round either way (one-pixel seams at some GUI scales).

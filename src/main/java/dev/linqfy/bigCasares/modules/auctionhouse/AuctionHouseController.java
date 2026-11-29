@@ -39,6 +39,10 @@ final class AuctionHouseController {
         return menus;
     }
 
+    AuctionPanels panels() {
+        return panels;
+    }
+
     void panels(AuctionPanels panels) {
         this.panels = panels;
     }

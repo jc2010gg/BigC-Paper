@@ -226,6 +226,12 @@ class PanelPackTest {
                 assertTrue(codes.add(PanelPack.background(new Panel(Panel.Kind.AUCTIONS, selected, Panel.AUCTION_TABS, detail))));
             }
         }
+        for (int selected = -1; selected < Panel.LIVE_TABS; selected++) {
+            assertTrue(codes.add(PanelPack.background(new Panel(Panel.Kind.LIVE, selected, Panel.LIVE_TABS, false))));
+        }
+        assertEquals("live", new Panel(Panel.Kind.LIVE, 0, Panel.LIVE_TABS, false).group());
+        assertThrows(IllegalArgumentException.class, () -> new Panel(Panel.Kind.LIVE, 0, Panel.AUCTION_TABS, false));
+        assertThrows(IllegalArgumentException.class, () -> new Panel(Panel.Kind.LIVE, 0, Panel.LIVE_TABS, true));
         // The shop and mission codes are the ones the #48 pack used.
         assertEquals(0xe500 + 3 * 9 + 2, PanelPack.background(new Panel(true, 1, 3)));
         assertEquals(0xe500 + 80 + 2, PanelPack.background(new Panel(false, 1, 2)));

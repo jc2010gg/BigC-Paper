@@ -136,7 +136,7 @@ final class AuctionMenus {
         }
     }
 
-    private static ItemStack button(Material material, String name, String... lore) {
+    static ItemStack button(Material material, String name, String... lore) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {

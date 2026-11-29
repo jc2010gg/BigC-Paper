@@ -78,6 +78,11 @@ final class AuctionPanels {
         return active && menus.available(player) && showMine(player, 0);
     }
 
+    /** The claim box, from the live auction's "Para reclamar" tab: won lots arrive here. */
+    boolean openClaims(Player player) {
+        return active && menus.available(player) && showClaims(player, 0);
+    }
+
     void close() {
         active = false;
         menus.closeGroup(GROUP);
@@ -184,7 +189,7 @@ final class AuctionPanels {
         List<String> full = new ArrayList<>(describeFull(item));
         PixelImage tip = ScreenArt.tooltip(full, colours(full.size()));
         panel.highlight(24, 52, 18, 18, ScreenArt.slotHover(), 24, 52);
-        panel.hover(24, 52, 18, 18, tip, 44, Math.clamp(53, 1, 143 - tip.height()));
+        panel.hover(24, 52, 18, 18, tip, Math.min(44, 242 - tip.width()), Math.clamp(53, 1, 143 - tip.height()));
 
         panel.text(FONT.fit(name(item) + (item.getAmount() > 1 ? " x" + item.getAmount() : ""), 186), 48, 54, ScreenArt.WHITE);
         List<String> traits = new ArrayList<>(enchantments(item));
@@ -390,7 +395,7 @@ final class AuctionPanels {
         return panel;
     }
 
-    private static void tab(Panel panel, int x, String icon, String name, Runnable action) {
+    static void tab(Panel panel, int x, String icon, String name, Runnable action) {
         panel.item(icon, x + 4, ScreenArt.TAB_Y + 1);
         panel.highlight(x, ScreenArt.TAB_Y, ScreenArt.TAB_W, ScreenArt.TAB_H, ScreenArt.tabHover(), x, ScreenArt.TAB_Y);
         PixelImage tip = ScreenArt.tooltip(List.of(name), List.of(ScreenArt.WHITE));
@@ -422,7 +427,7 @@ final class AuctionPanels {
         panel.button(x, y, 18, 18, click);
     }
 
-    private static void count(Panel panel, int amount, int x, int y) {
+    static void count(Panel panel, int amount, int x, int y) {
         String quantity = FONT.fit(Integer.toString(amount), 16);
         panel.text(quantity, x + 17 - FONT.width(quantity), y + 9, ScreenArt.WHITE);
     }
@@ -443,7 +448,7 @@ final class AuctionPanels {
         }
     }
 
-    private static void button(Panel panel, int x, int y, int w, String label, boolean enabled, String reason, Runnable action) {
+    static void button(Panel panel, int x, int y, int w, String label, boolean enabled, String reason, Runnable action) {
         PixelImage face = enabled ? new PixelImage(w, 11).button(0, 0, w, 11)
             : new PixelImage(w, 11).button(0, 0, w, 11, 0x1b1b19, 0x0c0c0b, 0x56544f);
         panel.image(ScreenArt.fitted(face, label, enabled ? ScreenArt.WHITE : DISABLED_TEXT), x, y);
@@ -452,39 +457,40 @@ final class AuctionPanels {
             panel.button(x, y, w, 11, right -> { if (!right) action.run(); });
         } else if (reason != null) {
             PixelImage tip = ScreenArt.tooltip(List.of(reason), List.of(ScreenArt.GRAY));
-            panel.hover(x, y, w, 11, tip, Math.clamp(x, 14, 242 - tip.width()), y + 13 + tip.height() > 143 ? y - tip.height() - 1 : y + 13);
+            panel.hover(x, y, w, 11, tip, Math.clamp(x, 14, Math.max(14, 242 - tip.width())),
+                y + 13 + tip.height() > 143 ? y - tip.height() - 1 : y + 13);
         }
     }
 
-    private static PixelImage hoverFace(int w) {
+    static PixelImage hoverFace(int w) {
         return new PixelImage(w, 11).button(0, 0, w, 11, 0x77777a, 0xa0a09c, 0x3a3a38);
     }
 
-    private static void pair(Panel panel, String label, String value, int x, int y, int width, int colour) {
+    static void pair(Panel panel, String label, String value, int x, int y, int width, int colour) {
         String fittedLabel = FONT.fit(label, width);
         int labelWidth = FONT.width(fittedLabel);
         panel.text(fittedLabel, x, y, ScreenArt.GRAY);
         if (labelWidth < width) panel.text(FONT.fit(value, width - labelWidth), x + labelWidth, y, colour);
     }
 
-    private static void empty(Panel panel, String message) {
+    static void empty(Panel panel, String message) {
         PixelImage note = ScreenArt.tooltip(List.of(message), List.of(ScreenArt.GRAY));
         panel.image(note, 128 - note.width() / 2, 73);
     }
 
-    private static void add(List<String> lines, List<Integer> colours, String line, int colour) {
+    static void add(List<String> lines, List<Integer> colours, String line, int colour) {
         lines.add(line);
         colours.add(colour);
     }
 
     /** The first line of an item's tooltip is white (its name), the rest gray, as the game draws enchantments. */
-    private static List<Integer> colours(int lines) {
+    static List<Integer> colours(int lines) {
         List<Integer> colours = new ArrayList<>();
         for (int i = 0; i < lines; i++) colours.add(i == 0 ? ScreenArt.WHITE : ScreenArt.GRAY);
         return colours;
     }
 
-    private static List<String> fitted(List<String> lines) {
+    static List<String> fitted(List<String> lines) {
         return lines.stream().map(line -> FONT.fit(line, 195)).toList();
     }
 
@@ -560,7 +566,8 @@ final class AuctionPanels {
                 + AuctionFormat.roman(effect.getAmplifier() + 1)));
         }
         int max = meta instanceof Damageable damage && damage.hasMaxDamage() ? damage.getMaxDamage() : item.getType().getMaxDurability();
-        if (max > 0 && meta instanceof Damageable worn) {
+        // Only a worn item says so: no line means it is new, and the line stays free for what matters.
+        if (max > 0 && meta instanceof Damageable worn && worn.getDamage() > 0) {
             lines.add("Durabilidad: " + Math.max(0, max - worn.getDamage()) + "/" + max);
         }
         return lines;
