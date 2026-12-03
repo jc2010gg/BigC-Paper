@@ -39,6 +39,7 @@ final class PanelColours {
             colours.add(text & 0xffffff);
             colours.add((text & 0xfcfcfc) >>> 2);
         }
+        for (int overlay : ScreenArt.OVERLAY_COLOURS) colours.add(overlay & 0xffffff);
         collect(colours, ScreenArt.closeHover());
         collect(colours, new PixelImage(11, 11).button(0, 0, 11, 11));
         // The rim of a tooltip is a gradient over its height: every height a panel draws needs its own colours.

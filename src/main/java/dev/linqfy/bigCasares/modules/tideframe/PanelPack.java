@@ -36,7 +36,7 @@ public final class PanelPack {
      */
     static final int TINT_START = 0xe450;
     /** Bumped whenever the generated panel assets change, so an existing pack is rebuilt. */
-    private static final int ASSET_VERSION = 6;
+    private static final int ASSET_VERSION = 7;
     private static final int[] ICON_TOPS = {53, 54, 73, 83, 92, 116};
     /**
      * Rows of the product grid (shop and auctions). The icons of the item table are drawn only there, which keeps the
@@ -299,10 +299,12 @@ public final class PanelPack {
         font.add("providers",providers);
         Files.createDirectories(assets.resolve("font"));
         Files.writeString(assets.resolve("font/pantalla.json"),font.toString(),StandardCharsets.UTF_8);
+        HudGlyphSheet.assemble(assets);
     }
     /** Everything the panel assets depend on besides the editable pack sources. */
     public static String fingerprint() throws IOException {
-        return ASSET_VERSION + "\n" + shaderTemplate() + '\n' + PanelColours.shaderCases() + '\n' + CORE + '\n' + TABLE;
+        return ASSET_VERSION + "\n" + shaderTemplate() + '\n' + PanelColours.shaderCases() + '\n' + CORE + '\n' + TABLE
+            + "\nhud " + HudGlyphSheet.VERSION;
     }
 
     /** The shader template shipped in the plugin jar, matching this build's markers. */

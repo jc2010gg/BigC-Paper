@@ -107,8 +107,11 @@ class PanelPackTest {
         assertEquals("minecraft:block/carved_pumpkin.png", glyphs.get(PanelPack.icon(pumpkin, 2, 83)).get("file").getAsString());
         int stone = PanelPack.iconIndex("stone");
         assertEquals(PanelPack.icon(stone, 0, 116), PanelPack.icon(stone, 2, 116));
-        // The shader knows the three face markers it projects.
-        assertTrue(shader.contains("0xfdfaf4") && shader.contains("gl_VertexID % 4"));
+        // The shader knows the three face markers it projects, and reads each vertex's corner from the glyph's
+        // texture coordinates: the GUI shares one vertex buffer between formats, so gl_VertexID % 4 drifts with
+        // whatever else is on screen and stretched every panel into blocks.
+        assertTrue(shader.contains("0xfdfaf4") && shader.contains("int corner = glyphCorner();"));
+        assertTrue(shader.contains("fract(UV0 * vec2(textureSize(Sampler0, 0)))") && !shader.contains("gl_VertexID %"));
         // Run cells are solid, so the shader can cut each quad to its run's row and width whatever the GUI scale.
         var strips = javax.imageio.ImageIO.read(root.resolve("assets/bigcasares/textures/font/pantalla/trazos_3.png").toFile());
         for (int y : new int[]{0, 63, 64 * 3 + 40}) {

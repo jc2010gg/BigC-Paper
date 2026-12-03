@@ -44,6 +44,7 @@ public final class ResourcePackModule implements PluginModule {
     private Path contentPackRoot;
     private Path packsRoot;
     private List<JavaPackDelivery> betterModelPacks = List.of();
+    private Optional<JavaPackDelivery> acidWeather = Optional.empty();
     private ModelEventListener betterModelReloadListener;
     private boolean suppressBetterModelHook;
 
@@ -83,6 +84,7 @@ public final class ResourcePackModule implements PluginModule {
         this.artifactPublisher = new PackArtifactPublisher(packsRoot);
         startHttpServer(scope);
         ActivePackManifest active = buildOrReuseActivePack();
+        this.acidWeather = publishAcidWeather();
         this.betterModelPacks = reloadAndPublishBetterModel();
         this.service = new ResourcePackService(
             settings,
@@ -122,6 +124,31 @@ public final class ResourcePackModule implements PluginModule {
         return Optional.ofNullable(service);
     }
 
+    public Optional<JavaPackDelivery> acidWeatherFor(Player player) {
+        if (service == null || acidWeather.isEmpty() || !service.hasLoadedBigCasaresPack(player.getUniqueId())
+            || platformGateway.resolvePlatform(player.getUniqueId()) != ClientPlatform.JAVA || isManualPlayer(player)) {
+            return Optional.empty();
+        }
+        return acidWeather;
+    }
+
+    private Optional<JavaPackDelivery> publishAcidWeather() {
+        try {
+            Path source = AcidWeatherPackSource.extract(ResourcePackModule.class,
+                packsRoot.resolve("staging").resolve("acid-weather-source"));
+            return artifactPublisher.publishAcidWeather(source, file -> {
+                if (settings.publisher().mode() == ResourcePackPublisher.Mode.EXTERNAL_URL
+                    && plugin.getConfig().getString("resource-pack-system.publishing.public-base-url", "").isBlank()) {
+                    // A fixed URL for the main pack cannot also deliver a different archive.
+                    return null;
+                }
+                return javaArtifactUri(file);
+            });
+        } catch (IOException exception) {
+            throw new IllegalStateException("Could not publish acid weather resource pack", exception);
+        }
+    }
+
     public CompletableFuture<PackReloadResult> reloadPack() {
         PackReloadCoordinator coordinator = packReloadCoordinator;
         ExecutorService worker = packWorker;
@@ -131,7 +158,9 @@ public final class ResourcePackModule implements PluginModule {
                 UUID.randomUUID(), PackReloadStatus.CANCELLED, null, java.time.Duration.ZERO,
                 activeManifest().orElse(null), null, List.of(), null));
         }
+        Optional<JavaPackDelivery> nextWeather;
         try {
+            nextWeather = publishAcidWeather();
             this.betterModelPacks = reloadAndPublishBetterModel();
         } catch (RuntimeException failure) {
             return CompletableFuture.completedFuture(new PackReloadResult(
@@ -170,6 +199,8 @@ public final class ResourcePackModule implements PluginModule {
         return result.thenApplyAsync(completed -> completed, mainThread).whenComplete((completed, failure) -> {
             if (failure != null) {
                 plugin.getLogger().log(Level.SEVERE, "Pack reload completion failed", failure);
+            } else if (completed.status() == PackReloadStatus.SUCCESS || completed.status() == PackReloadStatus.NO_OP) {
+                acidWeather = nextWeather;
             } else if (completed.status() == PackReloadStatus.FAILED) {
                 plugin.getLogger().log(Level.SEVERE,
                     "Pack reload failed during " + completed.failurePhase(), completed.failure());
@@ -405,6 +436,7 @@ public final class ResourcePackModule implements PluginModule {
         contentPackRoot = null;
         packsRoot = null;
         betterModelPacks = List.of();
+        acidWeather = Optional.empty();
         betterModelReloadListener = null;
         suppressBetterModelHook = false;
     }

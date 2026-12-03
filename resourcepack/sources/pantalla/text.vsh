@@ -49,7 +49,19 @@ const vec2 CUBE_LEFT_BOTTOM = vec2(0.929, 12.33);
 const vec2 CUBE_FRONT_BOTTOM = vec2(8.0, 15.865);
 const vec2 CUBE_RIGHT_BOTTOM = vec2(15.071, 12.33);
 
-// Glyph corners arrive top-left, bottom-left, bottom-right, top-right.
+uniform sampler2D Sampler0;
+
+// Which corner of its glyph this vertex is: 0 top-left, 1 bottom-left, 2 bottom-right, 3 top-right. The font atlas
+// insets every glyph's texture coordinates 0.01 texel, so a left or top edge sits just past a texel boundary and a
+// right or bottom edge just before one. gl_VertexID cannot say: the GUI keeps every vertex format in one shared buffer,
+// so a draw's first vertex is not always a multiple of four, and the count shifts with whatever else is on screen.
+int glyphCorner() {
+    vec2 inTexel = fract(UV0 * vec2(textureSize(Sampler0, 0)));
+    bool right = inTexel.x > 0.5;
+    bool bottom = inTexel.y > 0.5;
+    return right ? (bottom ? 2 : 3) : (bottom ? 1 : 0);
+}
+
 vec2 cubeCorner(int face, int corner) {
     if (face == 0) {
         // Rotated like the vanilla inventory: a barrel's lid notch lands on the upper right edge.
@@ -92,13 +104,13 @@ void main() {
             // share exact edges instead of meeting at texel borders the sampler can round either way.
             int row = (kind - 48) / 8;
             int width = 1 << ((kind - 48) % 8);
-            int corner = gl_VertexID % 4;
+            int corner = glyphCorner();
             position.y += corner == 0 || corner == 3 ? float(row) : float(row + 1 - 64);
             if (corner >= 2) position.x += float(width - 128);
         }
         vertexColor.rgb = vec3(rgb) / 255.0;
         if (face >= 0) {
-            int corner = gl_VertexID % 4;
+            int corner = glyphCorner();
             vec2 local = corner == 0 ? vec2(0.0) : corner == 1 ? vec2(0.0, 16.0) : corner == 2 ? vec2(16.0) : vec2(16.0, 0.0);
             position.xy += cubeCorner(face, corner) - local;
             // The vanilla inventory lights the top fully, the right face less and the left face least.

@@ -50,6 +50,16 @@ final class PanelText {
         return result.build();
     }
 
+    /**
+     * Art on the whole canvas with nothing behind it and no pointer: a passive overlay over the game (weather on the
+     * screen). Every pixel colour must be one the shader knows.
+     */
+    static Component overlay(PixelImage art) {
+        var result = base();
+        appendPixels(result, art);
+        return result.build();
+    }
+
     private static void appendIcon(TextComponent.Builder result, Panel.Item item) {
         int index = PanelPack.iconIndex(item.id());
         PanelPack.Icon icon = PanelPack.ICONS.get(index);

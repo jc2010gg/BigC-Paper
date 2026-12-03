@@ -435,7 +435,7 @@ public final class BigCasares extends JavaPlugin {
         JavaModelGateway javaModels = JavaModelGatewayFactory.create(this);
         this.acidRainModule = new AcidRainModule(this, javaModels);
         this.bloodMoonModule = new BloodMoonModule(this, this::acidRainEventActive);
-        this.jeremyModule = new JeremyModule(this);
+        this.jeremyModule = new JeremyModule(this, javaModels);
         this.donPollosModule = new DonPollosModule(this);
         this.mutangoModule = new MutangoModule(this);
         this.celularModule = new CelularModule(this);
@@ -501,6 +501,7 @@ public final class BigCasares extends JavaPlugin {
         this.missionModule.configureNativeMenus(nativeMenus);
         this.shopModule.configureNativeMenus(nativeMenus);
         this.auctionHouseModule.configureNativeMenus(nativeMenus);
+        this.acidRainModule.configureScreenOverlays(tideframeUiModule.overlays());
         this.missionModule.configureMenuTitleStyle(tideframeUiModule::style);
         this.shopModule.configureMenuTitleStyle(tideframeUiModule::style);
 

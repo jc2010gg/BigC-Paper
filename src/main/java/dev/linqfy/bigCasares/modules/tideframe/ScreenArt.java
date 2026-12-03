@@ -30,6 +30,27 @@ public final class ScreenArt {
     public static final int GREEN = 0xFF55FF55;
     public static final int RED = 0xFFFF5555;
     public static final int AQUA = 0xFF55FFFF;
+    /**
+     * Colours of the passive screen overlays (weather drawn on the screen, {@link ScreenOverlays}). Overlay art may use
+     * only these (and the chat colours above), placed with {@link PixelImage#put} at the four panel opacities, so the
+     * shader knows every pixel: a blended colour would not be drawn.
+     */
+    public static final int ACID_PALE = 0xFF8FDC7C;
+    public static final int ACID_NEON = 0xFF9DFF22;
+    public static final int ACID = 0xFF5ED10F;
+    public static final int ACID_DEEP = 0xFF3A8209;
+    public static final int ACID_DARK = 0xFF1E4718;
+    public static final int HAZARD = 0xFFF2C12E;
+    public static final int HAZARD_INK = 0xFF1B1B19;
+    public static final int DANGER = 0xFFC8322A;
+    /** The near-black green of a toxic sign's plate. */
+    public static final int TOXIC_PLATE = 0xFF0D170B;
+    /** The bright inner rim of a burn flash. */
+    public static final int SCALD = 0xFFFF7A2E;
+    public static final List<Integer> OVERLAY_COLOURS = List.of(ACID_PALE, ACID_NEON, ACID, ACID_DEEP, ACID_DARK, HAZARD,
+        HAZARD_INK, DANGER, TOXIC_PLATE, SCALD);
+    /** The opacities a panel can draw (any other alpha is rounded to one of these). */
+    public static final int[] OPACITIES = {56, 128, 242, 255};
     /** The tallest tooltip a panel may draw; the shader knows the rim colours of every height up to it. */
     public static final int TOOLTIP_LINES = 10;
     private static final int EDGE = PixelImage.rgb(0x150d06);

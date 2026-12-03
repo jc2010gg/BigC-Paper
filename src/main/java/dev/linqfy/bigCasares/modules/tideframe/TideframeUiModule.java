@@ -15,6 +15,7 @@ public final class TideframeUiModule implements PluginModule {
     private final Predicate<UUID> bedrock;
     private volatile boolean enabled;
     private NativeMenus menus;
+    private ScreenOverlays overlays;
 
     /**
      * @param packLoaded true when the player has BigCasares' Java resource pack loaded
@@ -27,7 +28,13 @@ public final class TideframeUiModule implements PluginModule {
 
     public NativeMenus attach(org.bukkit.plugin.Plugin owner) {
         menus = new NativeMenus(owner, packLoaded, bedrock);
+        overlays = new ScreenOverlays(menus, packLoaded, bedrock);
         return menus;
+    }
+
+    /** Passive art over the game for modules that show something on the screen (weather); null before attach. */
+    public ScreenOverlays overlays() {
+        return overlays;
     }
 
     @Override
@@ -39,11 +46,13 @@ public final class TideframeUiModule implements PluginModule {
     public void onEnable() {
         enabled = true;
         if (menus != null) menus.enable();
+        if (overlays != null) overlays.enable();
     }
 
     @Override
     public void onDisable() {
         enabled = false;
+        if (overlays != null) overlays.disable();
         if (menus != null) menus.disable();
     }
 

@@ -95,6 +95,11 @@ public final class NativeMenus implements Listener {
         View view=views.get(player.getUniqueId());
         return view!=null && view.player==player && view.panel==panel && available(player);
     }
+    /** True while any of these panels is open for the player: it owns their title then. */
+    public boolean anyOpen(Player player) {
+        View view=views.get(player.getUniqueId());
+        return view!=null && view.player==player;
+    }
     public boolean isOpen(Player player,String group) {
         View view=views.get(player.getUniqueId());
         return view!=null && view.player==player && view.panel.group().equals(group) && available(player);
