@@ -58,8 +58,12 @@ final class LiveAuctionPanels {
     void refreshAll() {
         if (!active) return;
         for (Player player : List.copyOf(org.bukkit.Bukkit.getOnlinePlayers())) {
-            if (menus.isOpen(player, GROUP)) menus.show(player, draw(player));
+            refresh(player);
         }
+    }
+
+    void refresh(Player player) {
+        if (active && menus.isOpen(player, GROUP)) menus.show(player, draw(player));
     }
 
     void close() {

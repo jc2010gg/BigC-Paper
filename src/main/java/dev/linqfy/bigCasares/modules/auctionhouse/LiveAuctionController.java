@@ -180,7 +180,10 @@ final class LiveAuctionController {
         };
         player.sendActionBar(message);
         // An accepted bid refreshes every screen through its event; a refused one redraws the bidder's own.
-        if (result.status() != LiveAuctionService.BidStatus.OK) refresh();
+        if (result.status() != LiveAuctionService.BidStatus.OK) {
+            if (panels != null) panels.refresh(player);
+            menus.refresh(player);
+        }
         return result.status() == LiveAuctionService.BidStatus.OK;
     }
 

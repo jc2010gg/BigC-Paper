@@ -58,8 +58,12 @@ final class LiveAuctionMenus {
 
     void refreshAll() {
         for (Player player : List.copyOf(Bukkit.getOnlinePlayers())) {
-            if (player.getOpenInventory().getTopInventory().getHolder() instanceof Holder holder) fill(player, holder);
+            refresh(player);
         }
+    }
+
+    void refresh(Player player) {
+        if (player.getOpenInventory().getTopInventory().getHolder() instanceof Holder holder) fill(player, holder);
     }
 
     void fill(Player player, Holder holder) {
