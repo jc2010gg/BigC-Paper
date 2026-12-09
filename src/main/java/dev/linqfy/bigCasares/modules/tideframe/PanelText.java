@@ -75,6 +75,14 @@ final class PanelText {
     private static TextComponent.Builder base() {
         return Component.text().font(FONT).color(TextColor.color(PanelColours.marker(0xffffff))).shadowColor(ShadowColor.shadowColor(0));
     }
+    /**
+     * Longest run text of one component, in UTF-16 units. The game sends each text as one NBT string of at most 65535
+     * bytes, and every unit here takes 3 bytes: a tooltip full of white text went past it in one span and the server
+     * dropped the player ("encoded string too long"). A colour longer than this goes out in several spans; every run
+     * is placed on its own, so the spans draw the same picture.
+     */
+    static final int SPAN_UNITS = 20_000;
+
     private static void appendPixels(TextComponent.Builder result,PixelImage pixels) {
         Map<Integer,StringBuilder> colours=new LinkedHashMap<>();
         for(int y=0;y<pixels.height();y++) {
@@ -94,9 +102,17 @@ final class PanelText {
                     line.appendCodePoint(PanelPack.runEnd(y,power));
                     x+=width;
                 }
+                // One stretch of a row adds at most 8 runs (80 units), so a span never passes the limit by much.
+                if (line.length() >= SPAN_UNITS) {
+                    result.append(span(argb & 0xffffff, line));
+                    line.setLength(0);
+                }
             }
         }
-        colours.forEach((rgb,text)-> result.append(Component.text(titleSpan(text),TextColor.color(PanelColours.marker(rgb)))));
+        colours.forEach((rgb,text)-> { if (!text.isEmpty()) result.append(span(rgb, text)); });
+    }
+    private static Component span(int rgb, StringBuilder runs) {
+        return Component.text(titleSpan(runs),TextColor.color(PanelColours.marker(rgb)));
     }
     private static void stamp(StringBuilder target,int offset,int glyph,int advance) {
         target.appendCodePoint(PanelPack.space(offset)).appendCodePoint(glyph)

@@ -32,7 +32,8 @@ final class PanelColours {
         }
         collect(colours, ScreenArt.closeHover());
         collect(colours, new PixelImage(11, 11).button(0, 0, 11, 11));
-        for (int lines = 1; lines <= 3; lines++) {
+        // The rim of a tooltip is a gradient over its height: every height a panel draws needs its own colours.
+        for (int lines = 1; lines <= ScreenArt.TOOLTIP_LINES; lines++) {
             collect(colours, ScreenArt.tooltip(Collections.nCopies(lines, "X"),
                     Collections.nCopies(lines, ScreenArt.WHITE)));
         }

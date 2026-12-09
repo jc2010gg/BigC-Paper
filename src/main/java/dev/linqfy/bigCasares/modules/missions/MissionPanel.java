@@ -5,14 +5,21 @@ import dev.linqfy.bigCasares.modules.tideframe.PixelFont;
 import dev.linqfy.bigCasares.modules.tideframe.PixelImage;
 import dev.linqfy.bigCasares.modules.tideframe.ScreenArt;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /** The three assignment plates and the actions in the 256 × 144 missions window. */
 final class MissionPanel {
     static final int ROWS = 3;
+    /** The width a mission's objective is wrapped to in its row's tooltip. */
+    static final int TIP_WIDTH = 190;
+    /** The widest a tooltip's text may get and still fit the visible canvas (x 14..242 with its rim). */
+    static final int MAX_TIP_WIDTH = 218;
     private static final int BAR_WIDTH = 116;
     private static final PixelFont FONT = PixelFont.get();
     private static final PixelImage PLATE = new PixelImage(216, 18)
@@ -32,8 +39,9 @@ final class MissionPanel {
         }
     }
 
+    /** @param readObjective writes a mission's whole objective in the chat, for one too long for its tooltip */
     static Panel draw(Page page, double balance, boolean claimable, BiConsumer<MissionScope, Integer> navigate,
-                      Runnable collect, Runnable store) {
+                      Runnable collect, Runnable store, Consumer<MissionDefinition> readObjective) {
         boolean weekly = page.scope() == MissionScope.WEEKLY;
         Panel panel = new Panel(false, weekly ? 1 : 0, 2);
         panel.text(weekly ? "Misiones semanales" : "Misiones diarias", 21, 43, weekly ? ScreenArt.AQUA : ScreenArt.GOLD);
@@ -48,7 +56,7 @@ final class MissionPanel {
         if (page.rows().isEmpty()) {
             panel.image(ScreenArt.fitted(new PixelImage(216, 11), "No hay misiones activas", ScreenArt.GRAY), 20, 70);
         }
-        for (int i = 0; i < page.rows().size(); i++) drawRow(panel, page.rows().get(i), 53 + 19 * i);
+        for (int i = 0; i < page.rows().size(); i++) drawRow(panel, page.rows().get(i), 53 + 19 * i, readObjective);
         tab(panel, ScreenArt.tabX(0), "clock", () -> navigate.accept(MissionScope.DAILY, 0));
         tab(panel, ScreenArt.tabX(1), "compass", () -> navigate.accept(MissionScope.WEEKLY, 0));
         tab(panel, ScreenArt.NAV_X, "emerald", store);
@@ -60,7 +68,7 @@ final class MissionPanel {
         return panel;
     }
 
-    private static void drawRow(Panel panel, MissionAssignment mission, int y) {
+    private static void drawRow(Panel panel, MissionAssignment mission, int y, Consumer<MissionDefinition> readObjective) {
         MissionDefinition definition = mission.definition();
         MissionProgressSnapshot progress = mission.snapshot();
         panel.image(PLATE, 20, y);
@@ -84,6 +92,114 @@ final class MissionPanel {
             String count = FONT.width(exact) <= 69 ? exact : ScreenArt.amount(amount) + "/" + ScreenArt.amount(goal);
             right(panel, count, 232, y + 9, 69, ScreenArt.YELLOW);
         }
+        // The plate only has room for the title: the whole objective is in a tooltip over the row, below it when it
+        // fits on the screen and above it otherwise.
+        Tip tip = tip(definition, progress);
+        PixelImage art = ScreenArt.tooltip(tip.lines(), tip.colours());
+        int tipX = Math.max(14, Math.min(128 - art.width() / 2, 242 - art.width()));
+        panel.hover(20, y, 216, 18, art, tipX, tipY(y, art.height()));
+        // An objective too long for the tooltip is still readable whole: a click on its row writes it in the chat.
+        if (tip.cut()) panel.button(20, y, 216, 18, right -> { if (!right) readObjective.accept(definition); });
+    }
+
+    /**
+     * Where a row's tooltip goes: below the row when it fits on the visible canvas (y 8..136), otherwise above it,
+     * and never off the screen (a tall tooltip over the last row may cover the row itself).
+     */
+    static int tipY(int rowY, int height) {
+        int below = rowY + 19;
+        if (below + height <= 136) return below;
+        return Math.max(8, Math.min(rowY - 1 - height, 136 - height));
+    }
+
+    /**
+     * A row's tooltip lines and their colours.
+     *
+     * @param cut the objective did not fit: the last line says to click the row, which writes it whole in the chat
+     */
+    record Tip(List<String> lines, List<Integer> colours, boolean cut) {}
+
+    /** The tooltip's last line when the objective does not fit in it. */
+    static final String READ_ALL = "Clic: objetivo completo en el chat";
+
+    /**
+     * The tooltip of a mission: its title, the whole objective wrapped to {@link #TIP_WIDTH} (so a requirement such as
+     * the exact name to give an item can be read), the progress or state, and the reward.
+     */
+    static Tip tip(MissionDefinition definition, MissionProgressSnapshot progress) {
+        List<String> lines = new ArrayList<>();
+        List<Integer> colours = new ArrayList<>();
+        lines.add(FONT.fit(definition.title(), MAX_TIP_WIDTH));
+        colours.add(ScreenArt.WHITE);
+        String text = definition.description() == null ? "" : definition.description().strip();
+        // The shipped objectives take two lines. A long one is wrapped wider and, if it still needs more lines, takes the
+        // progress and reward lines too (the plate already shows both). One over about 400 characters, more than a
+        // tooltip can hold, shows its start and a last line that sends the reader to the chat (see drawRow).
+        List<String> objective = wrap(text, TIP_WIDTH);
+        if (objective.size() > ScreenArt.TOOLTIP_LINES - 3) objective = wrap(text, MAX_TIP_WIDTH);
+        boolean details = objective.size() <= ScreenArt.TOOLTIP_LINES - 3;
+        int room = ScreenArt.TOOLTIP_LINES - (details ? 3 : 1);
+        if (objective.size() > room) {
+            for (int i = 0; i < room - 1; i++) {
+                boolean last = i == room - 2;
+                lines.add(last ? FONT.fit(objective.get(i) + " " + objective.get(i + 1), MAX_TIP_WIDTH) : objective.get(i));
+                colours.add(ScreenArt.GRAY);
+            }
+            lines.add(FONT.fit(READ_ALL, MAX_TIP_WIDTH));
+            colours.add(ScreenArt.YELLOW);
+            return new Tip(List.copyOf(lines), List.copyOf(colours), true);
+        }
+        for (String line : objective) {
+            lines.add(line);
+            colours.add(ScreenArt.GRAY);
+        }
+        if (!details) return new Tip(List.copyOf(lines), List.copyOf(colours), false);
+        int goal = Math.max(1, definition.goal());
+        if (progress.claimed()) {
+            lines.add("Reclamada");
+            colours.add(ScreenArt.GREEN);
+        } else if (progress.completed()) {
+            lines.add("Completada: cobrala con Cobrar todo");
+            colours.add(ScreenArt.GOLD);
+        } else {
+            lines.add(FONT.fit("Progreso: " + Math.max(0, progress.progress()) + "/" + goal, MAX_TIP_WIDTH));
+            colours.add(ScreenArt.YELLOW);
+        }
+        lines.add(FONT.fit("Premio: $ " + BigDecimal.valueOf(definition.reward()).stripTrailingZeros().toPlainString(),
+            MAX_TIP_WIDTH));
+        colours.add(ScreenArt.GOLD);
+        return new Tip(List.copyOf(lines), List.copyOf(colours), false);
+    }
+
+    /** {@code text} broken at spaces into lines of at most {@code width} pixels; a longer word is split. */
+    static List<String> wrap(String text, int width) {
+        List<String> lines = new ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : text.split("\\s+")) {
+            if (word.isEmpty()) continue;
+            String joined = line.isEmpty() ? word : line + " " + word;
+            if (fits(joined, width)) {
+                line.setLength(0);
+                line.append(joined);
+                continue;
+            }
+            if (!line.isEmpty()) lines.add(line.toString());
+            line.setLength(0);
+            String rest = word;
+            while (!fits(rest, width)) {
+                int cut = rest.length() - 1;
+                while (cut > 1 && !fits(rest.substring(0, cut), width)) cut--;
+                lines.add(rest.substring(0, cut));
+                rest = rest.substring(cut);
+            }
+            line.append(rest);
+        }
+        if (!line.isEmpty()) lines.add(line.toString());
+        return lines;
+    }
+
+    private static boolean fits(String text, int width) {
+        return FONT.width(PixelFont.sanitize(text)) <= width;
     }
 
     static String icon(MissionDefinition mission, Predicate<String> drawable) {
@@ -112,6 +228,8 @@ final class MissionPanel {
             case WHISPER_SAME_PLAYER -> "paper";
             case BREAK_CURSED_HELMET -> "iron_helmet";
             case HORSE_JUMP_COUNT -> "saddle";
+            // A mission type added by another branch still draws, with the generic icon, until it gets its own.
+            default -> "paper";
         };
         return drawable.test(fallback) ? fallback : "paper";
     }

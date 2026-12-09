@@ -38,6 +38,7 @@ public final class MissionModule implements PluginModule {
 
     private MissionCatalog catalog;
     private MissionStorage storage;
+    private RewardLedger rewardLedger;
     private PlayerMissionService playerMissionService;
     private VaultEconomyGateway economyGateway;
     private MissionHudController hudController;
@@ -85,6 +86,12 @@ public final class MissionModule implements PluginModule {
         Economy economy = VaultEconomyGateway.resolveOrThrow(plugin);
         this.catalog = new MissionCatalogLoader().load(plugin.getConfig());
         this.storage = new YamlMissionStorage(plugin.getDataFolder().toPath().resolve("data").resolve("missions").resolve("players"));
+        this.rewardLedger = new YamlRewardLedger(
+            plugin.getDataFolder().toPath().resolve("data").resolve("missions").resolve("cobros-pendientes.yml"), plugin.getLogger());
+        if (!rewardLedger.entries().isEmpty()) {
+            plugin.getLogger().warning("Hay " + rewardLedger.entries().size() + " cobro(s) de misiones sin conciliar: "
+                + "revisalos con /misiones admin pagos.");
+        }
         this.economyGateway = new VaultEconomyGateway(plugin, economy);
         this.playerMissionService = new PlayerMissionService(
             catalog,
@@ -153,6 +160,10 @@ public final class MissionModule implements PluginModule {
                 var shop = plugin.getShopModule();
                 if (shop != null && shop.isEnabled()) shop.openMainMenu(player);
                 else player.sendMessage("§cLa tienda no está disponible.");
+            },
+            mission -> {
+                player.sendMessage("§6" + mission.title() + "§7:");
+                player.sendMessage("§f" + mission.description().strip());
             });
         UUID id = player.getUniqueId();
         panel.onClose(() -> nativeViews.remove(id, page));
@@ -180,7 +191,7 @@ public final class MissionModule implements PluginModule {
         if (!menuClaimsInProgress.add(id)) return;
         try {
             MissionPlayerState state = getOrCreateState(player);
-            RewardClaims.Result result = RewardClaims.claim(state, economyGateway, storage::save);
+            RewardClaims.Result result = RewardClaims.claim(state, economyGateway, storage::save, rewardLedger, Instant.now());
             if (result.state() != state) {
                 stateCache.put(id, result.state());
             }
@@ -209,12 +220,34 @@ public final class MissionModule implements PluginModule {
                 case UNCONFIRMED -> {
                     player.sendMessage("§cLa economía no confirmó el pago. Avisale a un administrador.");
                     plugin.getLogger().severe("El pago de " + result.failedMission() + " para " + id
-                        + " quedó sin confirmar: se marcó como reclamado para no pagarlo dos veces. Revisar el saldo.");
+                        + " quedó sin confirmar: se marcó como reclamado para no pagarlo dos veces. Revisar el saldo"
+                        + " y cerrarlo con /misiones admin pagos.");
                 }
             }
         } finally {
             menuClaimsInProgress.remove(id);
         }
+    }
+
+    /**
+     * The payments an admin still has to reconcile. An entry whose assignment the saved file still holds unclaimed is
+     * dropped on the way: its receipt was never stored, so nothing was paid ({@link RewardClaims#unsettled}).
+     */
+    public RewardLedger.Pending unsettledRewards() {
+        if (rewardLedger == null) return new RewardLedger.Pending(List.of(), Set.of());
+        return RewardClaims.unsettled(rewardLedger, storage::loadForReconciliation, (playerId, failure) ->
+            plugin.getLogger().warning("No se pudo leer el archivo de misiones de " + playerId
+                + " para conciliar sus cobros; se muestran igual: " + failure));
+    }
+
+    /** Closes the oldest entry of that mission once an admin checked the balance (and paid by hand if it was missing). */
+    public RewardLedger.Settlement settleReward(UUID playerId, String missionId) {
+        if (rewardLedger == null) return new RewardLedger.Settlement(RewardLedger.Resolution.NOT_FOUND, null, 0);
+        return RewardClaims.resolve(rewardLedger, playerId, missionId);
+    }
+
+    public String formatReward(double amount) {
+        return economyGateway == null ? VaultEconomyGateway.formatFallback(amount, "$") : economyGateway.format(amount);
     }
 
     void claimMenuRewards(Player player) {
@@ -673,6 +706,7 @@ public final class MissionModule implements PluginModule {
         playerMissionService = null;
         economyGateway = null;
         storage = null;
+        rewardLedger = null;
         catalog = null;
     }
 
