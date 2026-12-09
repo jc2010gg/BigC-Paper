@@ -105,7 +105,7 @@ final class AcidRainHazards {
         }
     }
 
-    /** A storm mob left acid here while alive (a slime's trail or burst, a spitter's glob): a shorter puddle. */
+    /** A storm mob left acid here while alive (a spider's trail or burst, a skeleton's glob): a shorter puddle. */
     void puddleAt(Location at) {
         AcidRainPuddleSettings puddle = settings.get().hazards().puddles();
         if (puddle.enabled() && at.getWorld() != null) {

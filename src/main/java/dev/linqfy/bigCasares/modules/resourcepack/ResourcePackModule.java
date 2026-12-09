@@ -278,6 +278,16 @@ public final class ResourcePackModule implements PluginModule {
             if (result.copiedFiles() > 0) {
                 plugin.getLogger().info("Se inicializaron " + result.copiedFiles() + " archivos de contenido del pack.");
             }
+            if (!result.addedEntries().isEmpty()) {
+                plugin.getLogger().info("Se sumaron al contenido del pack las entradas nuevas de esta versión (las que "
+                    + "ya estaban no se tocaron): " + String.join("; ", result.addedEntries()) + ".");
+            }
+            if (!result.needsReview().isEmpty()) {
+                plugin.getLogger().warning("No se pudieron sumar las entradas nuevas de esta versión a "
+                    + String.join(", ", result.needsReview()) + " de content/pack: el archivo no tiene el formato "
+                    + "esperado. Compará a mano con el que trae el plugin; los ítems nuevos pueden salir sin nombre o "
+                    + "sin textura en Bedrock.");
+            }
         } catch (IOException exception) {
             throw new IllegalStateException("Could not seed runtime pack content", exception);
         }

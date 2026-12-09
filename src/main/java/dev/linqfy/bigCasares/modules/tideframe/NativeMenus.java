@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.tideframe;
 
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import net.kyori.adventure.title.TitlePart;
@@ -127,7 +128,7 @@ public final class NativeMenus implements Listener {
         View view=views.remove(player.getUniqueId());
         if(view!=null) {
             if(view.catcher!=null) view.catcher.remove();
-            if(player.isOnline()) player.clearTitle();
+            if(player.isOnline()) TitleSlot.clear(player);
             view.panel.closed();
         }
     }

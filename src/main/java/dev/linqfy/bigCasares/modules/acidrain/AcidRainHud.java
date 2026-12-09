@@ -2,6 +2,7 @@ package dev.linqfy.bigCasares.modules.acidrain;
 
 import dev.linqfy.bigCasares.modules.tideframe.HudGlyphs;
 import dev.linqfy.bigCasares.modules.tideframe.ScreenOverlays;
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -87,9 +88,10 @@ final class AcidRainHud {
         if (storm.state() == AcidRainState.WARNING) {
             if (drawn) {
                 if (overlays.show(player, AcidRainScreens.warning(storm.remainingSeconds(), storm.totalSeconds(), frame))) overlaid.add(player.getUniqueId());
-            } else if (warnedByTitle.add(player.getUniqueId())) {
-                // Without the pack: one plain title when the warning starts.
-                player.showTitle(Title.title(Component.text("LLUVIA ÁCIDA", NamedTextColor.GREEN),
+            } else if (!warnedByTitle.contains(player.getUniqueId()) && !TitleSlot.held(player)) {
+                // Without the pack: one plain title when the warning starts, once no other notice is on screen.
+                warnedByTitle.add(player.getUniqueId());
+                TitleSlot.show(player, Title.title(Component.text("LLUVIA ÁCIDA", NamedTextColor.GREEN),
                     Component.text("empieza en " + AcidRainScreens.clock(storm.remainingSeconds()) + " - buscá techo",
                         NamedTextColor.YELLOW), Title.Times.times(Duration.ofMillis(250), Duration.ofSeconds(3), Duration.ofMillis(500))));
             }
@@ -125,6 +127,7 @@ final class AcidRainHud {
 
     void forget(UUID playerId) {
         overlaid.remove(playerId);
+        if (overlays != null) overlays.forget(playerId);
         burnedUntil.remove(playerId);
         warnedByTitle.remove(playerId);
         meter.clear(playerId.toString());

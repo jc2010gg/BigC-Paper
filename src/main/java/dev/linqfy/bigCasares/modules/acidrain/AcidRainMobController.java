@@ -40,8 +40,8 @@ import java.util.function.Supplier;
 
 /**
  * Owns the Acid Rain mobs while they exist: spawning around players, the
- * BetterModel visual and its animations, the family abilities (crawler leap,
- * brute slam, spitter acid), the melt at the end of the storm and the cleanup
+ * BetterModel visual and its animations, the family abilities (spider leap,
+ * zombie slam, skeleton acid shot), the melt at the end of the storm and the cleanup
  * of mobs left over from a restart. Decisions live in {@link AcidRainMobBrain}
  * and {@link AcidRainSpawnGate}; this class only reads and changes the world.
  */
@@ -60,10 +60,10 @@ final class AcidRainMobController {
     private final NamespacedKey spitKey;
     private final Map<UUID, Tracked> mobs = new LinkedHashMap<>();
     private java.util.function.Consumer<Location> meltListener = location -> { };
-    /** Where a mob leaves acid on the ground: the slime's trail and death, a spitter's glob. */
+    /** Where a mob leaves acid on the ground: the spider's trail and death, a skeleton's glob. */
     private java.util.function.Consumer<Location> puddleListener = location -> { };
-    /** Ticks between two puddles of a hopping acid slime's trail. */
-    static final long SLIME_TRAIL_TICKS = 70L;
+    /** Ticks between two puddles of a hunting acid spider's trail. */
+    static final long TRAIL_TICKS = 70L;
     private long now;
     private long ambientTicks;
 
@@ -118,9 +118,9 @@ final class AcidRainMobController {
                 case SLAM -> slam(mob, tracked, tuning.slam());
                 case NONE -> { }
             }
-            // The acid slime leaves goo where it lands while it hunts.
+            // The acid spider drips puddles behind it while it hunts.
             if (tracked.brain.type() == AcidRainMobType.CRAWLER && target != null && mob.isOnGround()
-                && now - tracked.lastPuddle >= SLIME_TRAIL_TICKS) {
+                && now - tracked.lastPuddle >= TRAIL_TICKS) {
                 tracked.lastPuddle = now;
                 puddleListener.accept(mob.getLocation());
             }
@@ -129,7 +129,7 @@ final class AcidRainMobController {
         ambient(storm, cadence);
     }
 
-    /** Told where a mob leaves acid on the ground while alive (slime trail and death, spit). */
+    /** Told where a mob leaves acid on the ground while alive (spider trail and death, spit). */
     void onPuddle(java.util.function.Consumer<Location> listener) {
         this.puddleListener = Objects.requireNonNull(listener, "listener");
     }
@@ -137,7 +137,7 @@ final class AcidRainMobController {
     /** The name players see: what the creature is and does. */
     static String displayName(AcidRainMobType type) {
         return switch (type) {
-            case CRAWLER -> "Slime ácido";
+            case CRAWLER -> "Araña ácida";
             case BRUTE -> "Zombi corroído";
             case SPITTER -> "Escupidor";
         };
@@ -188,7 +188,7 @@ final class AcidRainMobController {
                  Function<Integer, ItemStack> acidItem) {
         release(entity.getUniqueId());
         if (type == AcidRainMobType.CRAWLER) {
-            // A slime bursts into a puddle.
+            // The spider bursts into a puddle.
             puddleListener.accept(entity.getLocation());
         }
         // Only the acid: no rotten flesh, bones, arrows or string from the vanilla bases.
@@ -456,7 +456,7 @@ final class AcidRainMobController {
 
     private void lunge(Mob mob, Tracked tracked, Player target, AcidRainLungeSettings lunge) {
         playOnce(tracked, AcidRainMobAnimation.LUNGE);
-        play(mob.getLocation(), "ENTITY_SLIME_JUMP", 0.9f, 0.8f);
+        play(mob.getLocation(), "ENTITY_SPIDER_AMBIENT", 1.0f, 1.3f);
         UUID id = mob.getUniqueId();
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
             Entity live = plugin.getServer().getEntity(id);
@@ -569,7 +569,6 @@ final class AcidRainMobController {
         try {
             tracked.handle = models.attach(mob, AcidRainMobModels.modelKeyFor(type));
             models.scale(tracked.handle, AcidRainMobModels.scaleFor(type));
-            models.brighten(tracked.handle, 15, 15, AcidRainMobModels.GLOW_BONES);
             setLoop(tracked, AcidRainMobAnimation.IDLE);
         } catch (RuntimeException failure) {
             tracked.handle = null;
@@ -592,13 +591,15 @@ final class AcidRainMobController {
     }
 
     private void playOnce(Tracked tracked, AcidRainMobAnimation animation) {
-        if (tracked.handle == null || !animation.oneShot()) {
+        if (tracked.handle == null || !animation.oneShot() || animation.clip() == null) {
             return;
         }
         tracked.lockedUntil = now + animation.lockTicks();
         tracked.loop = null;
         try {
-            models.animateOnce(tracked.handle, animation.key(), () -> { });
+            if (!models.animateOnce(tracked.handle, animation.clip(), () -> { })) {
+                tracked.lockedUntil = 0L;
+            }
         } catch (RuntimeException failure) {
             tracked.lockedUntil = 0L;
         }
@@ -609,7 +610,7 @@ final class AcidRainMobController {
             return;
         }
         try {
-            if (models.animate(tracked.handle, animation.key())) {
+            if (models.animate(tracked.handle, animation.clip())) {
                 tracked.loop = animation;
             }
         } catch (RuntimeException failure) {

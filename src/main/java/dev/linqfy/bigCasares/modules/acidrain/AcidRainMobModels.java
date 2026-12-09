@@ -2,16 +2,8 @@ package dev.linqfy.bigCasares.modules.acidrain;
 
 import dev.linqfy.bigCasares.modules.model.JavaModelKeys;
 
-import java.util.List;
-
 /** Stable visual model selection for each Acid Rain mob family. */
 final class AcidRainMobModels {
-
-    /**
-     * Bones holding the acid itself (sacs, drips, eyes): drawn at full
-     * brightness so the acid glows in the dark storm.
-     */
-    static final List<String> GLOW_BONES = List.of("AcidGlow", "HeadGlow", "ArmGlow", "ThroatGlow");
 
     private AcidRainMobModels() {
     }

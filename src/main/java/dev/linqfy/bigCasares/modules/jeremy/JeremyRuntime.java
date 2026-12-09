@@ -3,6 +3,7 @@ package dev.linqfy.bigCasares.modules.jeremy;
 import dev.linqfy.bigCasares.modules.loot.DeathLootGuard;
 import dev.linqfy.bigCasares.modules.model.JavaModelGateway;
 import dev.linqfy.bigCasares.platform.HostileSpawnRules;
+import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
 import org.bukkit.GameMode;
@@ -443,7 +444,7 @@ final class JeremyRuntime {
         session.nextPowerRecalculationTick(tickCounter + settings.damage().powerRecalculationTicks());
         target.sendMessage("§cJeremy te esta cazando durante "
             + formatDuration(settings.timing().huntMillis()) + ".");
-        target.showTitle(Title.title(
+        TitleSlot.show(target, Title.title(
             Component.text("JEREMY"),
             Component.text("Te ha elegido."),
             Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(2), Duration.ofMillis(700))));
