@@ -60,6 +60,8 @@ final class AuctionPanels {
     private final AuctionHouseController controller;
     private final AuctionBank bank;
     private final Clock clock;
+    /** Shared by every player: a listing's names are normalized once, not on every page of every search. */
+    private final AuctionPanelPage.SearchKeys<ItemStack> searchKeys = new AuctionPanelPage.SearchKeys<>(AuctionPanels::name);
     private boolean active = true;
 
     AuctionPanels(BigCasares plugin, NativeMenus menus, AuctionHouseController controller, AuctionBank bank, Clock clock) {
@@ -102,7 +104,7 @@ final class AuctionPanels {
     // ---------------------------------------------------------------- browse
 
     private boolean showBrowse(Player player, Browse view) {
-        var page = AuctionPanelPage.browse(service().active(), view.sort(), view.query(), view.page(), AuctionPanels::name);
+        var page = AuctionPanelPage.browse(service().active(), view.sort(), view.query(), view.page(), searchKeys);
         boolean searching = !view.query().isBlank();
         Panel panel = frame(player, TAB_BROWSE, false, searching ? "Búsqueda" : "Mercado", 46, true);
 
@@ -444,8 +446,7 @@ final class AuctionPanels {
     }
 
     private static void button(Panel panel, int x, int y, int w, String label, boolean enabled, String reason, Runnable action) {
-        PixelImage face = enabled ? new PixelImage(w, 11).button(0, 0, w, 11)
-            : new PixelImage(w, 11).button(0, 0, w, 11, 0x1b1b19, 0x0c0c0b, 0x56544f);
+        PixelImage face = enabled ? new PixelImage(w, 11).button(0, 0, w, 11) : disabledFace(w);
         panel.image(ScreenArt.fitted(face, label, enabled ? ScreenArt.WHITE : DISABLED_TEXT), x, y);
         if (enabled) {
             panel.hover(x, y, w, 11, ScreenArt.fitted(hoverFace(w), label, ScreenArt.WHITE), x, y);
@@ -454,6 +455,14 @@ final class AuctionPanels {
             PixelImage tip = ScreenArt.tooltip(List.of(reason), List.of(ScreenArt.GRAY));
             panel.hover(x, y, w, 11, tip, Math.clamp(x, 14, 242 - tip.width()), y + 13 + tip.height() > 143 ? y - tip.height() - 1 : y + 13);
         }
+    }
+
+    /**
+     * A button that cannot be pressed, sunk into the window. Its lit rim runs just under the label: a grey as light as
+     * the label's made the rim read as an underline ("_Pujar_$110_"), so it is kept well darker.
+     */
+    private static PixelImage disabledFace(int w) {
+        return new PixelImage(w, 11).button(0, 0, w, 11, 0x1b1b19, 0x0c0c0b, 0x2f2f2d);
     }
 
     private static PixelImage hoverFace(int w) {
