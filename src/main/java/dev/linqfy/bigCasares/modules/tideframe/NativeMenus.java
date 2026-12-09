@@ -175,10 +175,24 @@ public final class NativeMenus implements Listener {
             return null;
         }
     }
-    private static final float CATCHER_WIDTH=3f, CATCHER_HEIGHT=4f;
+    static final float CATCHER_WIDTH=3f, CATCHER_HEIGHT=4f;
+    /**
+     * How close the eyes may get to a side of the box before it is moved. Moving it on every step cost a teleport per
+     * move event (up to 20 a second per open panel); with this margin walking moves it about every fifth event, a jump
+     * in place moves it once, and one event of sprint-jumping (about 0.5 blocks) still leaves the eyes inside.
+     */
+    static final double CATCHER_MARGIN=0.5;
     /** One block below the feet, so the eyes stay inside while jumping or crouching. */
-    private static Location catcherAt(Location feet) {
+    static Location catcherAt(Location feet) {
         return new Location(feet.getWorld(),feet.getX(),feet.getY()-1,feet.getZ());
+    }
+    /** True while the eyes are inside the box placed at {@code box}, with {@link #CATCHER_MARGIN} to spare. */
+    static boolean catcherHolds(Location box,Location feet,double eyeHeight) {
+        if(box.getWorld()!=feet.getWorld()) return false;
+        double side=CATCHER_WIDTH/2.0-CATCHER_MARGIN;
+        double eyes=feet.getY()+eyeHeight-box.getY();
+        return Math.abs(feet.getX()-box.getX())<=side && Math.abs(feet.getZ()-box.getZ())<=side
+            && eyes>=CATCHER_MARGIN && eyes<=CATCHER_HEIGHT-CATCHER_MARGIN;
     }
     private static List<Panel.Hover> highlights(View view) {
         return view.panel.hovers.stream().filter(h->h.box().contains(view.x,view.y)).toList();
@@ -194,7 +208,11 @@ public final class NativeMenus implements Listener {
     public void move(PlayerMoveEvent event) {
         View v=views.get(event.getPlayer().getUniqueId());
         if(v==null || event instanceof PlayerTeleportEvent) return;
-        if(event.hasChangedPosition() && (v.catcher!=null || !v.catcherRefused)) keepCatcher(v,event.getTo());
+        if(event.hasChangedPosition() && (v.catcher!=null || !v.catcherRefused)
+            && (v.catcher==null || !v.catcher.isValid()
+                || !catcherHolds(v.catcher.getLocation(),event.getTo(),v.player.getEyeHeight()))) {
+            keepCatcher(v,event.getTo());
+        }
     }
     /** Moves the cursor by the head's turn since the last tick: two canvas pixels per degree. */
     private static void follow(View v) {
