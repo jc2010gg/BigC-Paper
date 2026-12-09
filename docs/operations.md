@@ -34,7 +34,7 @@ change the date or reset persistent event state without understanding its rules.
 | Server path under `plugins/BigCasares/` | Behavior |
 | --- | --- |
 | `content/items/` | Item YAML defaults are seeded if missing; existing files preserved |
-| `content/pack/` | Editable resource-pack seed extracted if missing; existing files preserved, except that `shared/registry.yml` and the Java `lang` files get the entries a new version adds (entries already there are not touched) |
+| `content/pack/` | Editable resource-pack seed extracted if missing; existing files preserved |
 | `packs/artifacts/`, `packs/active-pack.json` | Published artifacts and active pack identity |
 | `packs/bigcasares-bedrock.mcpack` | Replaced from packaged output when the Geyser module extracts it |
 | `data/` and feature-root YAML | Persistent gameplay/admin state; back up before upgrades |
