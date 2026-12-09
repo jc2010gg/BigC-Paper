@@ -534,13 +534,7 @@ final class AuctionPanels {
 
     /** The item's own name when it has one, otherwise its id made readable ("Diamond sword"). */
     static String name(ItemStack item) {
-        ItemMeta meta = item.getItemMeta();
-        if (meta != null && meta.hasDisplayName()) {
-            String plain = ChatColor.stripColor(meta.getDisplayName());
-            if (plain != null && !plain.isBlank()) return plain.strip();
-        }
-        String id = item.getType().getKey().getKey().replace('_', ' ');
-        return id.isEmpty() ? id : Character.toUpperCase(id.charAt(0)) + id.substring(1);
+        return AuctionFormat.itemName(item);
     }
 
     /** Name with the count, then one line with the enchantments (if any): the short tooltip of a grid slot. */

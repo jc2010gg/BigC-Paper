@@ -108,7 +108,8 @@ public final class AuctionHouseModule implements PluginModule {
             new YamlLiveAuctionStore(plugin.getDataFolder().toPath().resolve("data/live-auction.yml"), plugin.getLogger()),
             (player, item) -> created.addClaims(player, List.of(item)), clock, plugin.getLogger());
         liveController = new LiveAuctionController(plugin.getServer(), live, new LiveAuctionMenus(live, bank, clock),
-            controller, clock, ZoneId.systemDefault(), new org.bukkit.NamespacedKey(plugin, "live_auction_deposit"));
+            controller, clock, ZoneId.systemDefault(), new org.bukkit.NamespacedKey(plugin, "live_auction_deposit"),
+            org.bukkit.entity.Player::sendActionBar);
         attachLivePanels();
         registrations.ownCleanup("live-auction", this::detachLive);
         registrations.registerListener("live-auction-listener", new LiveAuctionListener(liveController));

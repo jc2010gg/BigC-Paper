@@ -19,6 +19,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 
 /**
  * Glue of {@code /subastas}: who joined the event (they hear about every bid and result, even with the screen closed),
@@ -36,14 +37,18 @@ final class LiveAuctionController {
     private final ZoneId zone;
     private final Set<UUID> joined = new HashSet<>();
     private final NamespacedKey depositKey;
+    /** {@code Player::sendActionBar}; a parameter so the controller can be checked where Paper's audience is missing. */
+    private final BiConsumer<Player, Component> actionBar;
     private LiveAuctionPanels panels;
     /** The last scheduled start that fired, as date and time, so a time opens the event once per day. */
     private LocalDateTime lastScheduled;
 
     LiveAuctionController(Server server, LiveAuctionService<ItemStack> service, LiveAuctionMenus menus,
-                          AuctionHouseController market, Clock clock, ZoneId zone, NamespacedKey depositKey) {
+                          AuctionHouseController market, Clock clock, ZoneId zone, NamespacedKey depositKey,
+                          BiConsumer<Player, Component> actionBar) {
         this.server = server;
         this.depositKey = depositKey;
+        this.actionBar = actionBar;
         this.service = service;
         this.menus = menus;
         this.market = market;
@@ -161,7 +166,7 @@ final class LiveAuctionController {
     /** A bid from a button or dialog drawn for the lot {@code lotId}: it never lands on the next lot. */
     boolean bid(Player player, long amount, long seen, long lotId) {
         if (!player.hasPermission(USE_PERMISSION)) {
-            player.sendActionBar(Component.text("No tenés permiso para pujar.", NamedTextColor.RED));
+            actionBar.accept(player, Component.text("No tenés permiso para pujar.", NamedTextColor.RED));
             return false;
         }
         LiveAuctionService.BidResult result = service.bid(player.getUniqueId(), player.getName(), amount, seen, lotId);
@@ -178,7 +183,7 @@ final class LiveAuctionController {
             case TOO_HIGH -> Component.text("La puja máxima es " + AuctionFormat.money(service.settings().maxBid()) + ".",
                 NamedTextColor.RED);
         };
-        player.sendActionBar(message);
+        actionBar.accept(player, message);
         // An accepted bid refreshes every screen through its event; a refused one redraws the bidder's own.
         if (result.status() != LiveAuctionService.BidStatus.OK) {
             if (panels != null) panels.refresh(player);
@@ -235,7 +240,7 @@ final class LiveAuctionController {
     // ---------------------------------------------------------------- what players hear
 
     private void onEvent(LiveAuctionService.Event<ItemStack> event) {
-        String item = event.lot() == null ? "" : AuctionPanels.name(event.lot().item())
+        String item = event.lot() == null ? "" : AuctionFormat.itemName(event.lot().item())
             + (event.lot().item().getAmount() > 1 ? " x" + event.lot().item().getAmount() : "");
         switch (event.kind()) {
             case OPENED -> {
@@ -257,7 +262,7 @@ final class LiveAuctionController {
                 Component bid = Component.text(event.name() + " pujó " + AuctionFormat.money(event.amount()) + " por " + item,
                     NamedTextColor.GOLD);
                 for (Player player : joinedPlayers()) {
-                    if (!player.getName().equals(event.name())) player.sendActionBar(bid);
+                    if (!player.getName().equals(event.name())) actionBar.accept(player, bid);
                 }
             }
             case SOLD -> {
