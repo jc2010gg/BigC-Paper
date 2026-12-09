@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.donpollos;
 
+import dev.linqfy.bigCasares.modules.toffy.ToffyGearTracker;
 import net.kyori.adventure.bossbar.BossBar;
 import org.bukkit.Location;
 import org.bukkit.entity.Ravager;
@@ -40,6 +41,8 @@ final class DonPollosBoss {
     final Set<UUID> cubeViewers = new HashSet<>();
     final List<DonPollosBossPit> pits = new ArrayList<>();
     DonPollosBossDifficulty difficulty = new DonPollosBossDifficulty(0);
+    /** Equipo de quienes le pegan: se vuelve a medir cada tanto y queda el maximo (lo arma el manager al seguirlo). */
+    ToffyGearTracker gearTracker = new ToffyGearTracker(0.0);
     /** Tick desde el que no hay nadie en ningun cubo, o -1 (para cerrar las Batallas del Cubo abandonadas). */
     long cubeEmptySince = -1;
     /** Turno para repartir los bichos entre los jugadores que estan en un cubo. */

@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.mutango;
 
+import dev.linqfy.bigCasares.modules.toffy.ToffyBossGear;
 import kr.toxicity.model.api.BetterModel;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -176,7 +177,13 @@ final class MutangoCombat implements Listener {
         }
         double dealt = event.getEntity() instanceof LivingEntity living
             ? Math.min(event.getFinalDamage(), living.getHealth()) : event.getFinalDamage();
-        fights.fightOf(event.getEntity()).damage.merge(hitter.getUniqueId(), dealt, Double::sum);
+        MutangoFight fight = fights.fightOf(event.getEntity());
+        fight.damage.merge(hitter.getUniqueId(), dealt, Double::sum);
+        // quien pelea con mejor equipo la sube (como mucho una lectura por jugador cada 10 s; queda el maximo)
+        if (fight.difficulty.gearTracker().observe(hitter.getUniqueId(), plugin.getServer().getCurrentTick(),
+            () -> ToffyBossGear.of(plugin, hitter))) {
+            fights.saveGear(fight);
+        }
     }
 
     /**
@@ -189,7 +196,7 @@ final class MutangoCombat implements Listener {
         neguechen.getPersistentDataContainer().remove(keys.phase);
         rewards.registerVictory(fight);
         if (plugin instanceof dev.linqfy.bigCasares.BigCasares bigCasares) {
-            bigCasares.awardBossSouls("mutango", "Mutango", fight.damage);
+            bigCasares.awardBossSouls(MutangoModule.SOUL_ID, "Mutango", fight.damage);
         }
         fight.damage.clear(); // una sola entrega de almas por pelea
         neguechen.setHealth(1.0);

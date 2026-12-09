@@ -2,6 +2,7 @@ package dev.linqfy.bigCasares.modules.donpollos;
 
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.bossbar.BossBar;
+import dev.linqfy.bigCasares.modules.toffy.ToffyBossGear;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -59,6 +60,8 @@ final class DonPollosBossDefeat implements Listener {
     private final NamespacedKey claimedKey;
     /** Mismo guardado que usa el manager al invocar. */
     private final NamespacedKey difficultyKey;
+    static final String GEAR_KEY = "boss_nivel_equipo";
+    private final NamespacedKey gearKey;
     private final DonPollosClaimLedger ledger;
     /** Golpes recibidos por boss: la correccion de fase de 1 tick solo vale si no hubo otro golpe en el medio. */
     private final Map<UUID, Integer> hitSerial = new java.util.HashMap<>();
@@ -80,6 +83,7 @@ final class DonPollosBossDefeat implements Listener {
         this.bossWinsKey = new NamespacedKey(plugin, "boss_ganadas");
         this.defeatedKey = new NamespacedKey(plugin, "don_pollo_boss_derrotado");
         this.difficultyKey = new NamespacedKey(plugin, "boss_dificultad");
+        this.gearKey = new NamespacedKey(plugin, GEAR_KEY);
         this.claimedKey = new NamespacedKey(plugin, "don_pollo_boss_cobrado");
         this.ledger = new DonPollosClaimLedger(
             new java.io.File(plugin.getDataFolder(), "data/don-pollos/premios-cobrados.yml"), plugin.getLogger());
@@ -193,15 +197,22 @@ final class DonPollosBossDefeat implements Listener {
         }
     }
 
-    /** Un jugador con mas victorias que el nivel del boss lo sube a su nivel (queda guardado en el boss). */
+    /**
+     * Un jugador con mas victorias o mejor equipo que el boss lo sube a su nivel (queda guardado en el boss). El equipo
+     * de cada jugador se vuelve a medir como mucho cada ToffyGearTracker.RECHECK_TICKS (no en cada golpe) y el boss se
+     * queda con el maximo: si alguien se pone algo mejor en medio de la pelea, cuenta.
+     */
     private void raiseLevelIfStronger(DonPollosBoss boss, Player attacker) {
         if (attacker == null) {
             return;
         }
         int level = DonPollosBossLevels.levelAfterHit(boss.difficulty.level(), bossWins(attacker));
-        if (level > boss.difficulty.level()) {
-            boss.difficulty = new DonPollosBossDifficulty(level);
+        boss.gearTracker.observe(attacker.getUniqueId(), Bukkit.getCurrentTick(), () -> ToffyBossGear.of(plugin, attacker));
+        double gear = Math.max(boss.difficulty.gear(), boss.gearTracker.max());
+        if (level > boss.difficulty.level() || gear > boss.difficulty.gear()) {
+            boss.difficulty = new DonPollosBossDifficulty(level, gear);
             boss.ravager.getPersistentDataContainer().set(difficultyKey, PersistentDataType.INTEGER, level);
+            boss.ravager.getPersistentDataContainer().set(gearKey, PersistentDataType.DOUBLE, boss.difficulty.gear());
             onLevelRaised.accept(boss);
         }
     }
@@ -263,7 +274,7 @@ final class DonPollosBossDefeat implements Listener {
             winner == null ? "" : winner.getUniqueId().toString());
         showDefeatedBar(boss);
         if (plugin instanceof dev.linqfy.bigCasares.BigCasares bigCasares) {
-            bigCasares.awardBossSouls("don-pollo", "Don Pollo", boss.damageByPlayer);
+            bigCasares.awardBossSouls(DonPollosModule.SOUL_ID, "Don Pollo", boss.damageByPlayer);
         }
         ravager.getWorld().playSound(ravager.getLocation(), Sound.ENTITY_RAVAGER_HURT, 3f, 0.5f);
         plugin.getLogger().info("Don Pollo Boss derrotado por " + (winner == null ? "nadie" : winner.getName()));
