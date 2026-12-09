@@ -320,6 +320,59 @@ class PanelPackTest {
         assertTrue(unknown.isEmpty(), "runs the shader would leave undrawn: " + unknown);
     }
 
+    /**
+     * A long mission objective filled a whole tooltip with white text, and its runs went out as one string the game
+     * could not encode (65535 bytes at most): the server dropped the player. The worst case is a canvas of loose pixels
+     * in one colour: it is split into spans the game can send, with every run still drawn once.
+     */
+    @Test
+    void aCanvasOfLoosePixelsInOneColourGoesOutInSpansTheGameCanSend() {
+        PixelImage loose = new PixelImage(256, 144);
+        int pixels = 0;
+        for (int y = 0; y < 144; y++) {
+            for (int x = (y & 1); x < 256; x += 2) {
+                loose.set(x, y, PixelImage.rgb(0xffffff));
+                pixels++;
+            }
+        }
+        Panel panel = new Panel(true, 0, 1);
+        panel.image(loose, 0, 0);
+        var drawn = PanelText.render(panel, -1, -1);
+        List<String> spans = new ArrayList<>();
+        collectTexts(drawn, spans);
+        int runs = 0, longest = 0;
+        for (String span : spans) {
+            longest = Math.max(longest, modifiedUtf8Bytes(span));
+            for (int y = 0; y < 144; y++) runs += count(span, PanelPack.glyph(PanelPack.run(y, 0, 3)));
+        }
+        assertTrue(longest <= 65535, "longest span: " + longest + " bytes");
+        assertEquals(pixels, runs, "every loose pixel is drawn once");
+        assertTrue(spans.size() > 3, "the white runs were split");
+    }
+
+    private static void collectTexts(net.kyori.adventure.text.Component component, List<String> texts) {
+        if (component instanceof net.kyori.adventure.text.TextComponent plain && !plain.content().isEmpty()) {
+            texts.add(plain.content());
+        }
+        for (var child : component.children()) collectTexts(child, texts);
+    }
+
+    /** What {@code DataOutput.writeUTF} (the game's NBT strings) needs for this text. */
+    private static int modifiedUtf8Bytes(String text) {
+        int bytes = 0;
+        for (int index = 0; index < text.length(); index++) {
+            char unit = text.charAt(index);
+            bytes += unit != 0 && unit < 0x80 ? 1 : unit < 0x800 ? 2 : 3;
+        }
+        return bytes;
+    }
+
+    private static int count(String text, String glyph) {
+        int found = 0;
+        for (int at = text.indexOf(glyph); at >= 0; at = text.indexOf(glyph, at + glyph.length())) found++;
+        return found;
+    }
+
     private static void collectColours(net.kyori.adventure.text.Component component, Set<Integer> known, List<Integer> unknown) {
         if (component.color() != null && !known.contains(component.color().value())) unknown.add(component.color().value());
         for (var child : component.children()) collectColours(child, known, unknown);
