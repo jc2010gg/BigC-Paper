@@ -6,7 +6,9 @@ import dev.linqfy.bigCasares.content.ContentItemRegistry;
 import dev.linqfy.bigCasares.items.CustomItemRegistry;
 import dev.linqfy.bigCasares.communication.EmojiAliasService;
 import dev.linqfy.bigCasares.command.BigCasaresCommand;
+import dev.linqfy.bigCasares.command.CommandWrappers;
 import dev.linqfy.bigCasares.command.RequiredCommandBindings;
+import dev.linqfy.bigCasares.command.WrapperCommand;
 import dev.linqfy.bigCasares.module.ModuleManager;
 import dev.linqfy.bigCasares.module.ModuleLifecycleReport;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
@@ -18,12 +20,14 @@ import dev.linqfy.bigCasares.modules.bounties.BountyModule;
 import dev.linqfy.bigCasares.modules.casino.CasinoModule;
 import dev.linqfy.bigCasares.modules.copperapple.CopperAppleModule;
 import dev.linqfy.bigCasares.modules.customcrossbow.CustomCrossbowModule;
+import dev.linqfy.bigCasares.modules.inventoryhistory.InventoryHistoryModule;
 import dev.linqfy.bigCasares.modules.inventorylimit.InventoryLimitModule;
 import dev.linqfy.bigCasares.modules.items.ItemCatalogModule;
 import dev.linqfy.bigCasares.modules.geyser.BedrockShopForm;
 import dev.linqfy.bigCasares.modules.geyser.GeyserIntegrationModule;
 import dev.linqfy.bigCasares.modules.content.CustomContentModule;
 import dev.linqfy.bigCasares.modules.danger.DangerModule;
+import dev.linqfy.bigCasares.modules.dupes.DupeRestoreModule;
 import dev.linqfy.bigCasares.modules.domination.DominationModule;
 import dev.linqfy.bigCasares.modules.quadrants.QuadrantModule;
 import dev.linqfy.bigCasares.modules.dimension.DimensionModule;
@@ -37,18 +41,25 @@ import dev.linqfy.bigCasares.modules.specialitems.SpecialItemsModule;
 import dev.linqfy.bigCasares.modules.duels.DuelsModule;
 import dev.linqfy.bigCasares.modules.phasearrows.PhaseArrowsModule;
 import dev.linqfy.bigCasares.modules.piranhas.PiranhasModule;
+import dev.linqfy.bigCasares.modules.brainrot67.Brainrot67Module;
 import dev.linqfy.bigCasares.modules.trimabilities.TrimAbilitiesModule;
 import dev.linqfy.bigCasares.modules.warp.WarpModule;
-
+import dev.linqfy.bigCasares.modules.worldpacks.WorldPackModule;
 import dev.linqfy.bigCasares.modules.missions.MissionModule;
 import dev.linqfy.bigCasares.modules.airdrop.AirdropModule;
 import dev.linqfy.bigCasares.modules.auth.AuthModule;
 import dev.linqfy.bigCasares.modules.acidrain.AcidRainModule;
+import dev.linqfy.bigCasares.modules.alexscaves.AlexsCavesModule;
 import dev.linqfy.bigCasares.modules.bloodmoon.BloodMoonModule;
 import dev.linqfy.bigCasares.modules.jeremy.JeremyModule;
+import dev.linqfy.bigCasares.modules.toffy.ToffyModule;
+import dev.linqfy.bigCasares.modules.toffy.ToffySettings;
 import dev.linqfy.bigCasares.modules.donpollos.DonPollosModule;
+import dev.linqfy.bigCasares.modules.caichet.CaiChetModule;
 import dev.linqfy.bigCasares.modules.mutango.MutangoModule;
+import dev.linqfy.bigCasares.modules.mythicdungeons.MythicDungeonsModule;
 import dev.linqfy.bigCasares.modules.celular.CelularModule;
+import dev.linqfy.bigCasares.modules.relleno.RellenoModule;
 import dev.linqfy.bigCasares.modules.mobscaling.MobScalingModule;
 import dev.linqfy.bigCasares.modules.grapplinghook.GrapplingHookModule;
 import dev.linqfy.bigCasares.modules.glider.GliderModule;
@@ -63,7 +74,6 @@ import dev.linqfy.bigCasares.modules.shop.ShopModule;
 import dev.linqfy.bigCasares.modules.tideframe.TideframeUiModule;
 import dev.linqfy.bigCasares.modules.skillrating.SkillRatingModule;
 import dev.linqfy.bigCasares.modules.smokebomb.SmokeBombModule;
-import dev.linqfy.bigCasares.modules.staffevents.StaffEventsModule;
 import dev.linqfy.bigCasares.modules.teams.TeamModule;
 import dev.linqfy.bigCasares.modules.discord.DiscordIntegrationModule;
 import dev.linqfy.bigCasares.modules.endevent.EndEventModule;
@@ -78,9 +88,11 @@ import dev.linqfy.bigCasares.reload.ReloadOperation;
 import dev.linqfy.bigCasares.reload.ReloadResult;
 import dev.linqfy.bigCasares.reload.ReloadStatus;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -88,8 +100,10 @@ import java.util.UUID;
 public final class BigCasares extends JavaPlugin {
 
     private static final List<String> ROOT_COMMAND_NAMES = List.of(
-        "bigcasares", "shop", "rating", "team", "teammanage", "nexus", "boss", "tumba"
+        "bigcasares", "shop", "rating", "team", "teammanage", "nexus", "boss", "tumba", "resourcepack"
     );
+    // Wrapped roots keep working, but no longer suggest themselves: /jefes does.
+    private static final TabCompleter HIDDEN_COMPLETION = (sender, command, alias, args) -> List.of();
 
     private ModuleManager moduleManager;
     private CustomItemRegistry customItemRegistry;
@@ -116,9 +130,15 @@ public final class BigCasares extends JavaPlugin {
     private AcidRainModule acidRainModule;
     private BloodMoonModule bloodMoonModule;
     private JeremyModule jeremyModule;
+    private ToffyModule toffyModule;
+    // Survives clearRuntimeReferences() so a reload with broken Toffy files keeps the last working settings.
+    private ToffySettings lastToffySettings;
     private DonPollosModule donPollosModule;
     private MutangoModule mutangoModule;
+    private MythicDungeonsModule mythicDungeonsModule;
+    private CaiChetModule caiChetModule;
     private CelularModule celularModule;
+    private RellenoModule rellenoModule;
     private CasinoModule casinoModule;
     private ForexModule forexModule;
     private AuctionHouseModule auctionHouseModule;
@@ -133,9 +153,10 @@ public final class BigCasares extends JavaPlugin {
     private ContentItemFactory contentItems;
     private CustomBlockRegistry customBlocks;
     private DimensionModule dimensionModule;
+    private WorldPackModule worldPackModule;
     private CustomContentModule customContentModule;
     private SiftModule siftModule;
-    private StaffEventsModule staffEventsModule;
+    private AlexsCavesModule alexsCavesModule;
     private EmojiAliasService emojiAliasService;
     private final VanishSessionRegistry vanishSessionRegistry = new VanishSessionRegistry();
     private final ReloadCoordinator reloadCoordinator = new ReloadCoordinator();
@@ -259,12 +280,20 @@ public final class BigCasares extends JavaPlugin {
         return acidRainModule;
     }
 
+    public AlexsCavesModule getAlexsCavesModule() {
+        return alexsCavesModule;
+    }
+
     public BloodMoonModule getBloodMoonModule() {
         return bloodMoonModule;
     }
 
     public JeremyModule getJeremyModule() {
         return jeremyModule;
+    }
+
+    public ToffyModule getToffyModule() {
+        return toffyModule;
     }
 
     public DonPollosModule getDonPollosModule() {
@@ -275,8 +304,20 @@ public final class BigCasares extends JavaPlugin {
         return mutangoModule;
     }
 
+    public MythicDungeonsModule getMythicDungeonsModule() {
+        return mythicDungeonsModule;
+    }
+
+    public CaiChetModule getCaiChetModule() {
+        return caiChetModule;
+    }
+
     public CelularModule getCelularModule() {
         return celularModule;
+    }
+
+    public RellenoModule getRellenoModule() {
+        return rellenoModule;
     }
 
     public CasinoModule getCasinoModule() {
@@ -321,10 +362,6 @@ public final class BigCasares extends JavaPlugin {
 
     public SiftModule getSiftModule() {
         return siftModule;
-    }
-
-    public StaffEventsModule getStaffEventsModule() {
-        return staffEventsModule;
     }
 
     public ContentItemFactory getContentItems() {
@@ -438,7 +475,9 @@ public final class BigCasares extends JavaPlugin {
         this.jeremyModule = new JeremyModule(this);
         this.donPollosModule = new DonPollosModule(this);
         this.mutangoModule = new MutangoModule(this);
+        this.caiChetModule = new CaiChetModule(this);
         this.celularModule = new CelularModule(this);
+        this.rellenoModule = new RellenoModule(this);
         this.casinoModule = new CasinoModule(this);
         this.auctionHouseModule = new AuctionHouseModule(this);
         this.grapplingHookModule = new GrapplingHookModule(this, javaModels);
@@ -460,6 +499,8 @@ public final class BigCasares extends JavaPlugin {
                 && resourcePackModule.service().map(service -> service.hasLoadedPack(playerId)).orElse(false),
             javaModels
         );
+        this.mythicDungeonsModule = new MythicDungeonsModule(
+            this, javaModels, pveBossModule, customItemRegistry, this::resolveClientPlatform);
         this.forexModule = new ForexModule(this, new TeamServiceForexTeams(() -> teamModule == null
             ? Optional.empty() : teamModule.service()));
         ForexModule forex = forexModule;
@@ -471,12 +512,13 @@ public final class BigCasares extends JavaPlugin {
         );
         this.endEventModule = new EndEventModule(this);
         this.keepInventoryTotemModule = new KeepInventoryTotemModule(this);
+        this.alexsCavesModule = new AlexsCavesModule(this, javaModels);
         DuelsModule duelsModule = new DuelsModule(this);
         this.tombstoneModule.setDeathCaptureEligibility(playerId ->
             (endEventModule == null || !endEventModule.bypassTombstone(playerId))
                 && (keepInventoryTotemModule == null || !keepInventoryTotemModule.protectsDeath(playerId))
                 && !duelsModule.protectsDeath(playerId)
-                && (staffEventsModule == null || !staffEventsModule.protectsDeath(playerId)));
+                && (toffyModule == null || !toffyModule.protectsDeath(playerId)));
         this.discordIntegrationModule = new DiscordIntegrationModule(
             this, moderationModule.audit(), serverControlModule, emojiAliasService
         );
@@ -485,11 +527,13 @@ public final class BigCasares extends JavaPlugin {
         this.contentItems = new ContentItemFactory(new ContentItemRegistry());
         this.customBlocks = new CustomBlockRegistry();
         this.dimensionModule = new DimensionModule(this, this::matchesItemId);
+        this.worldPackModule = new WorldPackModule(this);
         this.customContentModule = new CustomContentModule(this, customBlocks, contentItems);
         DimensionModule dimensions = dimensionModule;
         this.siftModule = new SiftModule(this, dimensions::platform, customBlocks, contentItems, javaModels,
             this::resolveClientPlatform);
-        this.staffEventsModule = new StaffEventsModule(this, dimensions::platform, this::serverControlPvp,
+        // After the dimension framework and the end event: the event services need both.
+        this.toffyModule = new ToffyModule(this, lastToffySettings, dimensions::platform, this::serverControlPvp,
             endEventModule::bypassTombstone);
         this.shopModule.configurePlatform(this::resolveClientPlatform, this::sendBedrockShopForm);
         TideframeUiModule tideframeUiModule = new TideframeUiModule(
@@ -503,7 +547,9 @@ public final class BigCasares extends JavaPlugin {
         this.missionModule.configureMenuTitleStyle(tideframeUiModule::style);
         this.shopModule.configureMenuTitleStyle(tideframeUiModule::style);
 
+        moduleManager.register(new InventoryHistoryModule(this));
         moduleManager.register(resourcePackModule);
+        moduleManager.register(new DupeRestoreModule(this));
         moduleManager.register(tideframeUiModule);
         moduleManager.register(itemCatalogModule);
         moduleManager.register(new CopperAppleModule(this));
@@ -523,6 +569,7 @@ public final class BigCasares extends JavaPlugin {
         moduleManager.register(new TrimAbilitiesModule(this));
         moduleManager.register(new PhaseArrowsModule(this));
         moduleManager.register(new PiranhasModule(this));
+        moduleManager.register(new Brainrot67Module(this));
         moduleManager.register(new HumillacionModule(this, tombstoneModule));
         moduleManager.register(specialItemsModule);
         moduleManager.register(warpModule);
@@ -540,22 +587,27 @@ public final class BigCasares extends JavaPlugin {
         moduleManager.register(jeremyModule);
         moduleManager.register(donPollosModule);
         moduleManager.register(mutangoModule);
+        moduleManager.register(caiChetModule);
         moduleManager.register(celularModule);
+        moduleManager.register(rellenoModule);
         moduleManager.register(new SchizophreniaModule(this));
         moduleManager.register(shopModule);
         moduleManager.register(casinoModule);
         moduleManager.register(forexModule);
         moduleManager.register(auctionHouseModule);
         moduleManager.register(netheriteQuestModule);
+        moduleManager.register(alexsCavesModule);
         moduleManager.register(pveBossModule);
+        moduleManager.register(mythicDungeonsModule);
         moduleManager.register(geyserIntegrationModule);
         moduleManager.register(moderationModule);
         moduleManager.register(serverControlModule);
         moduleManager.register(endEventModule);
+        moduleManager.register(worldPackModule);
         moduleManager.register(dimensionModule);
         moduleManager.register(customContentModule);
         moduleManager.register(siftModule);
-        moduleManager.register(staffEventsModule);
+        moduleManager.register(toffyModule);
         moduleManager.register(discordIntegrationModule);
         // Registered last: it wires itself to the Discord gateway and is disabled first, releasing limbo players
         // while every other module is still active.
@@ -565,6 +617,9 @@ public final class BigCasares extends JavaPlugin {
 
     /** Matches an item against a vanilla id, a content id or a catalog id ({@code bigcasares:<id>}). */
     private boolean matchesItemId(org.bukkit.inventory.ItemStack stack, String id) {
+        if (id.startsWith("minecraft:") && dev.linqfy.bigCasares.modules.netheritequest.BossSoulItem.isSoul(stack)) {
+            return false; // a boss soul is not the vanilla echo shard it is built on
+        }
         if (stack == null || stack.getType().isAir()) {
             return false;
         }
@@ -663,6 +718,32 @@ public final class BigCasares extends JavaPlugin {
             warpPluginCmd.setExecutor(warpCmd);
             warpPluginCmd.setTabCompleter(warpCmd);
         }
+
+        bindCommandWrappers();
+    }
+
+    private void bindCommandWrappers() {
+        for (CommandWrappers.Wrapper wrapper : CommandWrappers.ALL) {
+            PluginCommand wrapperCommand = getCommand(wrapper.name());
+            if (wrapperCommand == null) {
+                getLogger().warning("Command wrapper is not declared in plugin.yml: " + wrapper.name());
+                continue;
+            }
+            List<WrapperCommand.Leaf> leaves = new ArrayList<>();
+            for (CommandWrappers.Entry entry : wrapper.entries()) {
+                PluginCommand root = getCommand(entry.root());
+                if (root == null) {
+                    getLogger().warning("Command wrapper /" + wrapper.name() + " references an undeclared command: /" + entry.root());
+                    continue;
+                }
+                leaves.add(new WrapperCommand.Leaf(
+                    entry.leaf(), root, root.getExecutor(), root.getTabCompleter(), root.getPermission()));
+                root.setTabCompleter(HIDDEN_COMPLETION);
+            }
+            WrapperCommand wrapperExecutor = new WrapperCommand(leaves);
+            wrapperCommand.setExecutor(wrapperExecutor);
+            wrapperCommand.setTabCompleter(wrapperExecutor);
+        }
     }
 
     private void shutdownTimer() {
@@ -733,15 +814,21 @@ public final class BigCasares extends JavaPlugin {
         teamModule = null;
         nexusModule = null;
         pveBossModule = null;
+        mythicDungeonsModule = null;
         netheriteQuestModule = null;
         geyserIntegrationModule = null;
         airdropModule = null;
         acidRainModule = null;
         bloodMoonModule = null;
         jeremyModule = null;
+        if (toffyModule != null && toffyModule.lastValidSettings() != null) {
+            lastToffySettings = toffyModule.lastValidSettings();
+        }
+        toffyModule = null;
         donPollosModule = null;
         mutangoModule = null;
         celularModule = null;
+        rellenoModule = null;
         casinoModule = null;
         forexModule = null;
         auctionHouseModule = null;
@@ -752,11 +839,12 @@ public final class BigCasares extends JavaPlugin {
         serverControlModule = null;
         endEventModule = null;
         dimensionModule = null;
+        worldPackModule = null;
         customContentModule = null;
         siftModule = null;
-        staffEventsModule = null;
         contentItems = null;
         customBlocks = null;
+        alexsCavesModule = null;
         discordIntegrationModule = null;
         authModule = null;
         emojiAliasService = null;

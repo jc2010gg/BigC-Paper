@@ -3,6 +3,9 @@ package dev.linqfy.bigCasares.module;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -48,5 +51,19 @@ class ModuleManagerConfigurationTest {
 
         server.set("modules.tideframe-ui.enabled", true);
         assertTrue(ModuleManager.isEnabledInConfig(server, "tideframe-ui"), "the server's own switch wins");
+    }
+
+    @Test
+    void anExistingServerMustOptInToDupeRestore() throws Exception {
+        YamlConfiguration defaults = new YamlConfiguration();
+        try (var reader = new InputStreamReader(getClass().getResourceAsStream("/config.yml"), StandardCharsets.UTF_8)) {
+            defaults.load(reader);
+        }
+        YamlConfiguration server = new YamlConfiguration();
+        server.setDefaults(defaults);
+
+        assertFalse(ModuleManager.isEnabledInConfig(server, "dupe-restore"));
+        server.set("modules.dupe-restore.enabled", true);
+        assertTrue(ModuleManager.isEnabledInConfig(server, "dupe-restore"));
     }
 }
