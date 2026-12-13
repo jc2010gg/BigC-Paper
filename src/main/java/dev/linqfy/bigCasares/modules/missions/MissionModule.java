@@ -1,6 +1,10 @@
 package dev.linqfy.bigCasares.modules.missions;
 
+import dev.linqfy.bigCasares.modules.auth.AuthReadiness;
 import dev.linqfy.bigCasares.BigCasares;
+import dev.linqfy.bigCasares.modules.alexscaves.AlexsCavesModule;
+import dev.linqfy.bigCasares.modules.alexscaves.core.block.PaperBlockUpdates;
+import dev.linqfy.bigCasares.module.ModuleManager;
 import dev.linqfy.bigCasares.module.PluginModule;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
@@ -84,7 +88,12 @@ public final class MissionModule implements PluginModule {
         BukkitRuntimeRegistrations registrations = new BukkitRuntimeRegistrations(plugin, scope);
         this.registrations = registrations;
         Economy economy = VaultEconomyGateway.resolveOrThrow(plugin);
-        this.catalog = new MissionCatalogLoader().load(plugin.getConfig());
+        // A mission that belongs to a module (params.module) only enters the rotation while that module is on.
+        boolean alexsCavesAvailable = AlexsCavesModule.isExplicitlyEnabled(plugin.getConfig())
+            && PaperBlockUpdates.current(plugin).noteBlocksFrozen();
+        this.catalog = new MissionCatalogLoader().load(plugin.getConfig())
+            .only(definition -> isModuleAvailable(plugin.getConfig(), definition)
+                && (alexsCavesAvailable || !AlexsCavesModule.MODULE_ID.equals(definition.params().get("module"))));
         this.storage = new YamlMissionStorage(plugin.getDataFolder().toPath().resolve("data").resolve("missions").resolve("players"));
         this.rewardLedger = new YamlRewardLedger(
             plugin.getDataFolder().toPath().resolve("data").resolve("missions").resolve("cobros-pendientes.yml"), plugin.getLogger());
@@ -187,6 +196,9 @@ public final class MissionModule implements PluginModule {
 
     /** Pays every completed mission once, for the chest menu, the command and the full-screen panel alike. */
     public void claimAll(Player player) {
+        if (!AuthReadiness.requireReady(plugin, player)) {
+            return;
+        }
         UUID id = player.getUniqueId();
         if (!menuClaimsInProgress.add(id)) return;
         try {
@@ -371,6 +383,47 @@ public final class MissionModule implements PluginModule {
         if (updated != state) {
             cacheUpdated(updated);
         }
+    }
+
+    /** Marks {@code marker} on every assigned mission of the given type; progress is the number of distinct markers. */
+    public void markWhere(Player player, MissionType type, Predicate<MissionDefinition> filter, String marker) {
+        MissionPlayerState state = getOrCreateState(player);
+        MissionPlayerState updated = state;
+        for (MissionScope scope : MissionScope.values()) {
+            for (MissionAssignment assignment : assignmentsFor(updated, scope).values()) {
+                MissionDefinition definition = assignment.definition();
+                if (definition.type() == type && filter.test(definition)) {
+                    updated = playerMissionService.addProgressMarker(updated, scope, definition.id(), marker);
+                }
+            }
+        }
+        if (updated != state) {
+            cacheUpdated(updated);
+        }
+    }
+
+    /** Like {@code incrementWhere} by one, for a player who may have disconnected before earning it. */
+    public void creditEvenIfOffline(UUID playerId, MissionType type, Predicate<MissionDefinition> filter) {
+        Player player = Bukkit.getPlayer(playerId);
+        if (player != null) {
+            incrementWhere(player, type, filter, 1);
+        } else if (enabled && !stateCache.containsKey(playerId)) {
+            OfflineMissionCredit.increment(storage, playerMissionService, playerId, type, filter);
+        }
+    }
+
+    /** Counts one occurrence of a named module event (see {@link MissionType#MODULE_EVENT}). */
+    public void recordModuleEvent(Player player, String event, int delta) {
+        incrementWhere(player, MissionType.MODULE_EVENT, definition -> matchesModuleEvent(definition, event), delta);
+    }
+
+    static boolean matchesModuleEvent(MissionDefinition definition, String event) {
+        return event != null && event.equalsIgnoreCase(String.valueOf(definition.params().get("event")));
+    }
+
+    static boolean isModuleAvailable(ConfigurationSection config, MissionDefinition definition) {
+        Object module = definition.params().get("module");
+        return module == null || ModuleManager.isEnabledInConfig(config, String.valueOf(module));
     }
 
     public void recordTargetEvent(Player player, MissionType type, List<String> targetNames) {

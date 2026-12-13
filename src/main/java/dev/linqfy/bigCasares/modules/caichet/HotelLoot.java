@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.Consumable;
 import io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation;
@@ -283,15 +284,15 @@ public final class HotelLoot implements Listener {
         if (player.getGameMode() == GameMode.CREATIVE) {
             return;
         }
-        ItemStack item = player.getInventory().getItem(hand);
+        ItemStack item = InventoryCore.getItem(player, hand);
         Integer used = item.getData(DataComponentTypes.DAMAGE);
         int now = (used == null ? 0 : used) + 1;
         if (now >= GUN_USES) {
-            player.getInventory().setItem(hand, null);
+            InventoryCore.setItem(player, hand, null);
             player.getWorld().playSound(player.getLocation(), Sound.ENTITY_ITEM_BREAK, 1f, 0.8f);
         } else {
             item.setData(DataComponentTypes.DAMAGE, now);
-            player.getInventory().setItem(hand, item);
+            InventoryCore.setItem(player, hand, item);
         }
     }
 
@@ -307,6 +308,15 @@ public final class HotelLoot implements Listener {
             flashback(player);
         } else if ("despertar".equals(id)) {
             wakeSoon(player);
+        }
+    }
+
+    /** Para las misiones, recien cuando nadie cancelo el trago. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onDrank(PlayerItemConsumeEvent event) {
+        String id = idOf(event.getItem());
+        if ("jarra".equals(id) || "despertar".equals(id)) {
+            CaiChetMissions.record(event.getPlayer(), id);
         }
     }
 
@@ -351,7 +361,7 @@ public final class HotelLoot implements Listener {
     }
 
     private void drinkIfNotStarted(Player player, EquipmentSlot hand, String id) {
-        if (!player.isOnline() || player.isHandRaised() || !id.equals(idOf(player.getInventory().getItem(hand)))) {
+        if (!player.isOnline() || player.isHandRaised() || !id.equals(idOf(InventoryCore.getItem(player, hand)))) {
             return;
         }
         long now = System.currentTimeMillis();
@@ -361,9 +371,9 @@ public final class HotelLoot implements Listener {
         }
         drinkingUntil.put(player.getUniqueId(), now + drinkMillis(id));
         if (player.getGameMode() != GameMode.CREATIVE) {
-            ItemStack held = player.getInventory().getItem(hand);
+            ItemStack held = InventoryCore.getItem(player, hand);
             held.setAmount(held.getAmount() - 1);
-            player.getInventory().setItem(hand, held.getAmount() > 0 ? held : null);
+            InventoryCore.setItem(player, hand, held.getAmount() > 0 ? held : null);
         }
         player.getWorld().playSound(player.getLocation(), Sound.ENTITY_GENERIC_DRINK, 1f, 1f);
         if ("botella".equals(id)) {
@@ -373,6 +383,7 @@ public final class HotelLoot implements Listener {
         } else {
             flashback(player);
         }
+        CaiChetMissions.record(player, id);
     }
 
     private static void feed(Player player, int food) {
@@ -383,7 +394,7 @@ public final class HotelLoot implements Listener {
     /** Las fotos seguidas en pantalla (cada una dura 0,2 s) y recien despues la comida. */
     private void flashback(Player player) {
         Title.Times times = Title.Times.times(Duration.ZERO, Duration.ofMillis(MEMORY_TICKS * 50 + 100), Duration.ZERO);
-        boolean bedrock = Bedrock.is(player); // Bedrock no tiene la fuente con las imagenes: se muestran frases
+        boolean bedrock = Bedrock.is(player); // Bedrock: la foto sale de su pack, con una frase abajo
         player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 1f, 0.6f);
         for (int i = 0; i < MemoryFrames.COUNT; i++) {
             int frame = i;
@@ -392,10 +403,13 @@ public final class HotelLoot implements Listener {
                     return;
                 }
                 Component image = bedrock
-                        ? Component.text(MemoryFrames.BEDROCK_TEXT.get(frame), NamedTextColor.LIGHT_PURPLE)
+                        ? Component.text(MemoryFrames.bedrockGlyph(frame))
                         // sin sombra: la del titulo dibujaria la foto dos veces, corrida
                         : Component.text(MemoryFrames.glyphs(frame)).font(MEMORY_FONT).shadowColor(ShadowColor.none());
-                player.showTitle(Title.title(image, Component.empty(), times));
+                Component phrase = bedrock
+                        ? Component.text(MemoryFrames.BEDROCK_TEXT.get(frame), NamedTextColor.LIGHT_PURPLE)
+                        : Component.empty();
+                player.showTitle(Title.title(image, phrase, times));
                 player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.5f, 0.5f + frame * 0.1f);
             }, 2 + i * MEMORY_TICKS);
         }
@@ -491,9 +505,10 @@ public final class HotelLoot implements Listener {
         }
         Player player = event.getPlayer();
         if (player.getGameMode() != GameMode.CREATIVE) {
-            ItemStack inHand = player.getInventory().getItem(event.getHand());
+            CaiChetMissions.record(player, "puerta");
+            ItemStack inHand = InventoryCore.getItem(player, event.getHand());
             inHand.setAmount(inHand.getAmount() - 1);
-            player.getInventory().setItem(event.getHand(), inHand.getAmount() > 0 ? inHand : null);
+            InventoryCore.setItem(player, event.getHand(), inHand.getAmount() > 0 ? inHand : null);
         }
     }
 

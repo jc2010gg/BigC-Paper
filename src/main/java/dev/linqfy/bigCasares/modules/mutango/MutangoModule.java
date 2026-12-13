@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.mutango;
 
+import dev.linqfy.bigCasares.modules.netheritequest.BossSoulItem;
 import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.module.PluginModule;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
@@ -57,8 +58,15 @@ public final class MutangoModule implements PluginModule {
     private MutangoBedrockItems bedrockItems;
     private MutangoRuins ruins;
 
+    /** Boss id of Mutango's soul (the netherite quests hand it out) and its item model in the BigCasares pack. */
+    public static final String SOUL_ID = "mutango";
+    static final NamespacedKey SOUL_MODEL = new NamespacedKey("bigcasares", "alma_mutango");
+
     public MutangoModule(BigCasares plugin) {
         this.plugin = plugin;
+        // registered even while the module is off: a soul still owed is created when it is delivered, and must look
+        // the same
+        BossSoulItem.registerModel(SOUL_ID, SOUL_MODEL);
     }
 
     @Override

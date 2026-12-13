@@ -23,7 +23,7 @@ public final class AuctionHouseService<I> {
 
     public record ListingPreparation(ListResult status, long id) { }
 
-    public enum BuyStatus { BOUGHT, NOT_FOUND, OWN_LISTING, INSUFFICIENT_FUNDS, PAYMENT_FAILED, PAYMENT_PENDING }
+    public enum BuyStatus { BOUGHT, BLOCKED, NOT_FOUND, OWN_LISTING, INSUFFICIENT_FUNDS, PAYMENT_FAILED, PAYMENT_PENDING }
 
     public record BuyResult<I>(BuyStatus status, AuctionListing<I> listing) {
     }

@@ -87,6 +87,7 @@ public final class GeyserIntegrationModule implements PluginModule {
                 customItemDefinitions().forEach(runtime::registerCustomItem);
                 celularItemDefinitions().forEach(runtime::registerCustomItem);
                 GeyserCaiChetItems.definitions(CaiChetBedrockItems.all()).forEach(runtime::registerCustomItem);
+                GeyserRellenoItems.definitions().forEach(runtime::registerCustomItem);
                 GeyserSiftContent.items().forEach(runtime::registerCustomItem);
             }
             if (settings.customBlocks()) {
@@ -172,7 +173,9 @@ public final class GeyserIntegrationModule implements PluginModule {
             item("crossbow", "crossbow_echo_shard", "Ballesta de Eco"),
             item("crossbow", "crossbow_ender_pearl", "Ballesta de Perla de Ender"),
             item("crossbow", "crossbow_firework_rocket", "Ballesta de Fuegos Artificiales"),
-            item("iron_sword", "sahurs_bat", "Bate de Sahur")
+            item("iron_sword", "sahurs_bat", "Bate de Sahur"),
+            item("echo_shard", "alma_mutango", "Alma de Mutango"),
+            item("echo_shard", "alma_don_pollo", "Alma de Don Pollo")
         );
     }
 

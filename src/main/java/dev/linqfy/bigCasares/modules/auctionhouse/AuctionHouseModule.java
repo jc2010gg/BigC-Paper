@@ -2,7 +2,9 @@ package dev.linqfy.bigCasares.modules.auctionhouse;
 
 import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.module.PluginModule;
+import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
+import dev.linqfy.bigCasares.module.runtime.InventoryCustody;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
 import dev.linqfy.bigCasares.modules.tideframe.NativeMenus;
 import net.milkbowl.vault.economy.Economy;
@@ -10,6 +12,7 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.RegisteredServiceProvider;
+import org.bukkit.plugin.ServicePriority;
 
 import java.time.Clock;
 import java.time.ZoneId;
@@ -82,6 +85,10 @@ public final class AuctionHouseModule implements PluginModule {
             return;
         }
 
+        AsyncPersistence persistence = registrations.ownCloseable(
+            "auction-house-persistence",
+            new AsyncPersistence("bigcasares-auction-io")
+        );
         AuctionHouseSettings settings = AuctionHouseSettings.load(plugin.getConfig());
         AuctionBank bank = new VaultAuctionBank(plugin.getServer(), economy);
         Clock clock = Clock.systemUTC();
@@ -91,11 +98,24 @@ public final class AuctionHouseModule implements PluginModule {
             new YamlAuctionStore(plugin.getDataFolder().toPath().resolve("data/auction-house.yml"), plugin.getLogger()),
             clock);
         AuctionHouseController controller = new AuctionHouseController(plugin, plugin.getServer(), created,
-            new AuctionMenus(created, bank, clock));
+            new AuctionMenus(created, bank, clock), persistence, AsyncPersistence.mainThread(plugin, scope));
         this.controller = controller;
         attachPanels();
         registrations.ownCleanup("auction-house-panels", this::detachPanels);
 
+        var services = plugin.getServer().getServicesManager();
+        InventoryCustody custody = controller.custody();
+        services.register(InventoryCustody.class, custody, plugin, ServicePriority.Normal);
+        try {
+            registrations.ownCleanup("auction-house-custody", () -> services.unregister(InventoryCustody.class, custody));
+        } catch (RuntimeException | Error failure) {
+            services.unregister(InventoryCustody.class, custody);
+            throw failure;
+        }
+        registrations.ownCleanup("auction-house-service", () -> {
+            controller.shutdown();
+            service = null;
+        });
         registrations.registerListener("auction-house-listener", new AuctionHouseListener(controller,
             action -> registrations.scheduleImmediate("auction-house-menu", action)));
         AuctionHouseCommand handler = new AuctionHouseCommand(controller);
@@ -116,7 +136,6 @@ public final class AuctionHouseModule implements PluginModule {
         LiveAuctionCommand liveHandler = new LiveAuctionCommand(liveController);
         registrations.bindCommand("live-auction-command", liveCommand, liveHandler, liveHandler);
         registrations.scheduleRepeating("live-auction-tick", liveController::tick, 20L, 20L);
-        registrations.ownCleanup("auction-house-service", () -> service = null);
         service = created;
         plugin.getLogger().info("[AuctionHouse] Module enabled with " + created.active().size() + " active listings.");
     }
