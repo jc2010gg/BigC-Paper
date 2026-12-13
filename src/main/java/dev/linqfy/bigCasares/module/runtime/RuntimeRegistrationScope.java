@@ -1,25 +1,32 @@
 package dev.linqfy.bigCasares.module.runtime;
 
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 public final class RuntimeRegistrationScope {
 
     private final RuntimeGeneration generation;
+    private final RuntimeGeneration localLifetime;
     private final String ownerId;
-    private final List<Registration> registrations = new ArrayList<>();
-    private final Set<String> resourceIds = new HashSet<>();
+    /** En orden de registro; por id para que {@link #forget} sea O(1) aunque haya muchas tareas vivas. */
+    private final Map<String, Registration> registrations = new LinkedHashMap<>();
     private boolean closed;
 
     public RuntimeRegistrationScope() {
-        this(new RuntimeGeneration(0), "runtime");
+        this(new RuntimeGeneration(0), "runtime", true);
     }
 
+    /** Creates a scope within a shared generation, whose owner controls retirement. */
     public RuntimeRegistrationScope(RuntimeGeneration generation, String ownerId) {
+        this(generation, ownerId, false);
+    }
+
+    private RuntimeRegistrationScope(RuntimeGeneration generation, String ownerId, boolean ownsGeneration) {
         this.generation = Objects.requireNonNull(generation, "generation");
+        this.localLifetime = ownsGeneration ? generation : new RuntimeGeneration(generation.id());
         this.ownerId = Objects.requireNonNull(ownerId, "ownerId").trim();
         if (this.ownerId.isEmpty()) {
             throw new IllegalArgumentException("ownerId must not be blank");
@@ -35,10 +42,10 @@ public final class RuntimeRegistrationScope {
         if (closed) {
             throw new IllegalStateException("Runtime registration scope is already closed");
         }
-        if (!resourceIds.add(normalizedId)) {
+        if (registrations.containsKey(normalizedId)) {
             throw new IllegalArgumentException("Duplicate runtime resource id: " + normalizedId);
         }
-        registrations.add(new Registration(normalizedId, action));
+        registrations.put(normalizedId, new Registration(normalizedId, action));
     }
 
     public synchronized boolean forget(String resourceId) {
@@ -46,10 +53,10 @@ public final class RuntimeRegistrationScope {
         if (normalizedId.isEmpty()) {
             throw new IllegalArgumentException("resourceId must not be blank");
         }
-        if (closed || !resourceIds.remove(normalizedId)) {
+        if (closed) {
             return false;
         }
-        return registrations.removeIf(registration -> registration.resourceId().equals(normalizedId));
+        return registrations.remove(normalizedId) != null;
     }
 
     public RuntimeCleanupReport close() {
@@ -59,12 +66,11 @@ public final class RuntimeRegistrationScope {
                 return new RuntimeCleanupReport(List.of(), true);
             }
             closed = true;
-            generation.retire();
-            snapshot = List.copyOf(registrations);
+            snapshot = List.copyOf(registrations.values());
             registrations.clear();
-            resourceIds.clear();
         }
 
+        localLifetime.retire();
         List<RuntimeCleanupOutcome> outcomes = new ArrayList<>(snapshot.size());
         for (int index = snapshot.size() - 1; index >= 0; index--) {
             Registration registration = snapshot.get(index);
@@ -78,6 +84,11 @@ public final class RuntimeRegistrationScope {
         return new RuntimeCleanupReport(outcomes, false);
     }
 
+    /** Recursos registrados y todavia no liberados ni olvidados. */
+    public synchronized int size() {
+        return registrations.size();
+    }
+
     public RuntimeGeneration generation() {
         return generation;
     }
@@ -87,7 +98,8 @@ public final class RuntimeRegistrationScope {
     }
 
     public Runnable guard(Runnable callback) {
-        return generation.guard(callback);
+        Runnable guarded = localLifetime.guard(callback);
+        return localLifetime == generation ? guarded : generation.guard(guarded);
     }
 
     private record Registration(String resourceId, RuntimeCleanupAction action) {

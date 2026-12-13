@@ -18,26 +18,17 @@ public record CustomItemDefinition(
     ItemRecipeDefinition recipe,
     ItemCombatDefinition combat,
     ItemAppearanceDefinition appearance,
+    ItemArmorDefinition armor,
     ItemEquippableDefinition equippable
 ) {
 
-    /** A definition that is not worn in an armour slot with a model of its own. */
-    public CustomItemDefinition(
-        String id,
-        String mechanic,
-        String material,
-        String itemModel,
-        OptionalInt legacyCustomModelData,
-        ItemDisplayDefinition display,
-        int maxStackSize,
-        Integer maxDamage,
-        ItemFoodDefinition food,
-        ItemRecipeDefinition recipe,
-        ItemCombatDefinition combat,
-        ItemAppearanceDefinition appearance
-    ) {
+    /** Items without armor or equippable components. */
+    public CustomItemDefinition(String id, String mechanic, String material, String itemModel,
+                                OptionalInt legacyCustomModelData, ItemDisplayDefinition display, int maxStackSize,
+                                Integer maxDamage, ItemFoodDefinition food, ItemRecipeDefinition recipe,
+                                ItemCombatDefinition combat, ItemAppearanceDefinition appearance) {
         this(id, mechanic, material, itemModel, legacyCustomModelData, display, maxStackSize, maxDamage, food, recipe,
-            combat, appearance, null);
+            combat, appearance, null, null);
     }
 
     public CustomItemDefinition {
@@ -69,6 +60,10 @@ public record CustomItemDefinition(
 
     public Optional<ItemCombatDefinition> combatDefinition() {
         return Optional.ofNullable(combat);
+    }
+
+    public Optional<ItemArmorDefinition> armorDefinition() {
+        return Optional.ofNullable(armor);
     }
 
     public Optional<ItemEquippableDefinition> equippableDefinition() {

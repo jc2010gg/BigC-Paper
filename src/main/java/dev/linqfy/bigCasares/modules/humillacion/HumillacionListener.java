@@ -1,9 +1,11 @@
 package dev.linqfy.bigCasares.modules.humillacion;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import dev.linqfy.bigCasares.modules.tombstone.TombstoneModule;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.GameRules;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
@@ -41,6 +43,9 @@ final class HumillacionListener implements Listener {
     // HIGHEST so armor, enchantments and other modules have already shaped the final damage.
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDamage(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (!(event.getEntity() instanceof Player victim)) return;
         Player attacker = attackingPlayer(event.getDamager());
         if (attacker != null && attacker.getUniqueId().equals(victim.getUniqueId())) attacker = null;
@@ -50,7 +55,8 @@ final class HumillacionListener implements Listener {
             return;
         }
         // Where the tombstone would not capture a death (e.g. the End event) the hit kills normally.
-        if (!tombstones.capturesDeathOf(victim.getUniqueId())) return;
+        if (!tombstones.capturesDeathOf(victim.getUniqueId())
+            || Boolean.TRUE.equals(victim.getWorld().getGameRuleValue(GameRules.KEEP_INVENTORY))) return;
         Location beside = besideLocation(victim);
         // Nothing to strip (or tombstones are off): let the hit kill instead of making the victim immortal.
         if (!tombstones.bury(victim, beside)) return;

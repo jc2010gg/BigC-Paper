@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.elytrafailure;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
@@ -94,7 +95,7 @@ final class ElytraFailureRuntime {
     void check(Iterable<? extends Player> players) {
         for (Player player : players) {
             UUID id = player.getUniqueId();
-            ItemStack chest = player.getInventory().getChestplate();
+            ItemStack chest = InventoryCore.chestplate(player);
             boolean eligible = player.isGliding()
                 && chest != null && chest.getType() == Material.ELYTRA
                 && player.getGameMode() != GameMode.CREATIVE && player.getGameMode() != GameMode.SPECTATOR
@@ -161,7 +162,7 @@ final class ElytraFailureRuntime {
 
     private void fail(Player player, ItemStack chest, ElytraWing wing) {
         markBroken(chest, wing);
-        player.getInventory().setChestplate(chest);
+        InventoryCore.setChestplate(player, chest);
         glidingTicks.remove(player.getUniqueId());
         drifts.put(player.getUniqueId(), new Drift(player, wing, settings.driftTicks()));
         player.getWorld().playSound(player.getLocation(), Sound.ENTITY_ITEM_BREAK, 1.0f, 0.6f);

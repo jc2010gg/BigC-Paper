@@ -1,5 +1,7 @@
 package dev.linqfy.bigCasares.modules.mobscaling;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.modules.donpollos.DonPollosEntityFactory;
 import dev.linqfy.bigCasares.platform.HostileSpawnRules;
 import org.bukkit.*;
@@ -9,7 +11,9 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.*;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -22,11 +26,15 @@ import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerShearEntityEvent;
 
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class MobScalingMutations implements Listener {
+
+    private static final List<EquipmentSlot> ARMOR_SLOTS = List.of(
+        EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD);
 
     private final JavaPlugin plugin;
     private final SpecialEnemies specialEnemies;
@@ -423,6 +431,9 @@ public class MobScalingMutations implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         if (!(event.getEntity() instanceof Player player)) return;
 
         Entity damager = event.getDamager();
@@ -487,12 +498,12 @@ public class MobScalingMutations implements Listener {
         if (thief.getPersistentDataContainer().has(stolenItemKey, PersistentDataType.STRING)) return; // already stole
         
         for (int i = 0; i < 9; i++) {
-            ItemStack item = player.getInventory().getItem(i);
+            ItemStack item = InventoryCore.getItem(player, i);
             if (item != null && item.getType() != Material.AIR) {
                 // simple item drop fallback if we don't want to serialize
                 thief.getPersistentDataContainer().set(stolenItemKey, PersistentDataType.STRING, String.valueOf(i));
-                thief.getEquipment().setItemInMainHand(item.clone());
-                player.getInventory().setItem(i, null);
+                thief.getEquipment().setItemInMainHand(item);
+                InventoryCore.setItem(player, i, null);
                 player.sendMessage("§c¡Un Endermite te robó un objeto!");
                 break;
             }
@@ -501,6 +512,9 @@ public class MobScalingMutations implements Listener {
 
     @EventHandler
     public void onEntityDamage(EntityDamageEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         String mutation = getMutation(event.getEntity());
         if ("ILLUSIONER".equals(mutation)) {
             if (!event.getEntity().getPersistentDataContainer().has(new NamespacedKey(plugin, "split"), PersistentDataType.BYTE)) {
@@ -680,10 +694,9 @@ public class MobScalingMutations implements Listener {
                     player.addPotionEffect(new PotionEffect(PotionEffectType.POISON, 100, 1));
                     player.damage(4.0, llama);
                     
-                    for (ItemStack armor : player.getInventory().getArmorContents()) {
-                        if (armor != null && armor.getType() != Material.AIR) {
-                            org.bukkit.inventory.meta.Damageable meta = (org.bukkit.inventory.meta.Damageable) armor.getItemMeta();
-                            if (meta != null) {
+                    for (EquipmentSlot slot : ARMOR_SLOTS) {
+                        InventoryCore.editItem(player, slot, armor -> {
+                            if (armor != null && !armor.getType().isAir() && armor.getItemMeta() instanceof Damageable meta) {
                                 meta.setDamage(meta.getDamage() + 25);
                                 armor.setItemMeta(meta);
                                 if (meta.getDamage() >= armor.getType().getMaxDurability()) {
@@ -691,7 +704,7 @@ public class MobScalingMutations implements Listener {
                                     player.playSound(player.getLocation(), Sound.ENTITY_ITEM_BREAK, 1.0F, 1.0F);
                                 }
                             }
-                        }
+                        });
                     }
                     player.sendMessage("§c¡El escupitajo de llama de ácido corroyó tu armadura!");
                     player.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, player.getLocation().add(0, 1, 0), 10, 0.2, 0.2, 0.2, 0.1);
@@ -716,20 +729,22 @@ public class MobScalingMutations implements Listener {
             player.getWorld().playSound(villager.getLocation(), Sound.ENTITY_WITCH_AMBIENT, 1.2F, 0.8F);
             
             boolean stole = false;
-            for (ItemStack item : player.getInventory().getContents()) {
+            for (int slot = 0; slot < InventoryCore.size(player); slot++) {
+                ItemStack item = InventoryCore.getItem(player, slot);
                 if (item != null && item.getType() == Material.EMERALD) {
                     int amount = Math.min(item.getAmount(), 64);
                     item.setAmount(item.getAmount() - amount);
+                    InventoryCore.setItem(player, slot, item);
                     stole = true;
                     player.sendMessage("§c¡El estafador te robó " + amount + " Esmeraldas!");
                     break;
                 }
             }
             if (!stole) {
-                for (int i = 0; i < player.getInventory().getSize(); i++) {
-                    ItemStack item = player.getInventory().getItem(i);
+                for (int i = 0; i < InventoryCore.size(player); i++) {
+                    ItemStack item = InventoryCore.getItem(player, i);
                     if (item != null && item.getType() != Material.AIR) {
-                        player.getInventory().setItem(i, null);
+                        InventoryCore.setItem(player, i, null);
                         player.sendMessage("§c¡El estafador te robó: " + item.getType().name() + "!");
                         stole = true;
                         break;

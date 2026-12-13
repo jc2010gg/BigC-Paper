@@ -237,6 +237,10 @@ class BossSoulProtectionTest {
                     storage = (ItemStack[]) args[0];
                     yield null;
                 }
+                case "setItem" -> {
+                    storage[(int) args[0]] = (ItemStack) args[1];
+                    yield null;
+                }
                 case "getItemInMainHand" -> mainHand;
                 case "getItemInOffHand" -> offhand;
                 case "setItemInOffHand" -> {
@@ -256,6 +260,7 @@ class BossSoulProtectionTest {
             case "set" -> data.put(args[0], args[2]);
             case "get" -> data.get(args[0]);
             case "has" -> data.containsKey(args[0]);
+            case "isEmpty" -> data.isEmpty();
             default -> defaultValue(method.getReturnType());
         });
         ItemMeta[] meta = new ItemMeta[1];

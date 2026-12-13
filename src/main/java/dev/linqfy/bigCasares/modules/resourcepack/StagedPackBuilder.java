@@ -14,19 +14,30 @@ public final class StagedPackBuilder {
     private final Path sourceRoot;
     private final Path packsRoot;
     private final List<JavaPackLayerProvider> javaLayers;
+    private final List<Path> extraAssetRoots;
 
     private final boolean panelsEnabled;
 
     public StagedPackBuilder(Path sourceRoot, Path packsRoot, List<JavaPackLayerProvider> javaLayers) {
-        this(sourceRoot, packsRoot, javaLayers, false);
+        this(sourceRoot, packsRoot, javaLayers, List.of());
+    }
+
+    public StagedPackBuilder(
+        Path sourceRoot,
+        Path packsRoot,
+        List<JavaPackLayerProvider> javaLayers,
+        List<Path> extraAssetRoots
+    ) {
+        this(sourceRoot, packsRoot, javaLayers, extraAssetRoots, false);
     }
 
     StagedPackBuilder(Path sourceRoot, Path packsRoot, List<JavaPackLayerProvider> javaLayers,
-                      boolean panelsEnabled) {
+                      List<Path> extraAssetRoots, boolean panelsEnabled) {
         this.panelsEnabled = panelsEnabled;
         this.sourceRoot = Objects.requireNonNull(sourceRoot, "sourceRoot").toAbsolutePath().normalize();
         this.packsRoot = Objects.requireNonNull(packsRoot, "packsRoot").toAbsolutePath().normalize();
         this.javaLayers = List.copyOf(javaLayers);
+        this.extraAssetRoots = List.copyOf(extraAssetRoots);
     }
 
     public StagedPackCandidate build(UUID jobId) throws IOException {
@@ -37,7 +48,7 @@ public final class StagedPackBuilder {
         }
         Files.createDirectories(staging);
         try {
-            ResourcePackBuildResult base = new ResourcePackBuilder(sourceRoot, staging, panelsEnabled).build();
+            ResourcePackBuildResult base = new ResourcePackBuilder(sourceRoot, staging, extraAssetRoots, panelsEnabled).build();
             Path javaPack = staging.resolve("bigcasares-java.zip");
             for (int index = 0; index < javaLayers.size(); index++) {
                 JavaPackLayerProvider layer = javaLayers.get(index);

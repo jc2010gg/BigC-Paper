@@ -2,6 +2,7 @@ package dev.linqfy.bigCasares.modules.nexus;
 
 import dev.linqfy.bigCasares.module.PluginModule;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
 import dev.linqfy.bigCasares.modules.model.JavaModelGateway;
 import dev.linqfy.bigCasares.modules.model.JavaModelHandle;
@@ -223,8 +224,11 @@ public final class NexusModule implements PluginModule {
                                     try {
                                         NexusPlacementAttempt attempt = placeNexus(event.getBlock().getLocation().add(0.5, 0, 0.5), teamOpt.get());
                                         if (attempt.result().allowed()) {
-                                            ItemStack hand = event.getItemInHand();
-                                            hand.setAmount(hand.getAmount() - 1);
+                                            InventoryCore.editItem(player, event.getHand(), hand -> {
+                                                if (hand != null && hand.isSimilar(event.getItemInHand())) {
+                                                    hand.setAmount(hand.getAmount() - 1);
+                                                }
+                                            });
                                             player.sendMessage("§aNexus colocado exitosamente.");
                                         } else {
                                             player.sendMessage("§cNo puedes colocar el Nexus aquí: " + attempt.result().rejection().name());
@@ -572,7 +576,7 @@ public final class NexusModule implements PluginModule {
     }
 
     private boolean hasNexusItem(org.bukkit.entity.Player player, dev.linqfy.bigCasares.items.CustomItem item) {
-        for (ItemStack stack : player.getInventory().getContents()) {
+        for (ItemStack stack : InventoryCore.snapshot(player)) {
             if (stack != null && item.matches(stack)) {
                 return true;
             }
@@ -582,7 +586,7 @@ public final class NexusModule implements PluginModule {
                 return true;
             }
         }
-        ItemStack cursor = player.getItemOnCursor();
+        ItemStack cursor = InventoryCore.cursor(player);
         if (cursor != null && item.matches(cursor)) {
             return true;
         }

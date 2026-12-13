@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.donpollos;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -304,7 +305,7 @@ final class DonPollosSecret implements Listener {
     }
 
     private static void give(Player player, ItemStack stack) {
-        for (ItemStack leftover : player.getInventory().addItem(stack).values()) {
+        for (ItemStack leftover : InventoryCore.addItem(player, stack).values()) {
             player.getWorld().dropItemNaturally(player.getLocation(), leftover);
         }
     }
