@@ -23,6 +23,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 import java.util.function.BiConsumer;
 
 final class NativeShop {
@@ -170,9 +171,13 @@ final class NativeShop {
                 player.sendActionBar(Component.text("Esta operación no está disponible.", NamedTextColor.RED));
                 return;
             }
-            ShopTransactionResult result = service.trade(player, current, right);
-            navigate(player, panel, view.category(), view.number(), view.query());
-            player.sendActionBar(Component.text(result.message(), result.success() ? NamedTextColor.GREEN : NamedTextColor.RED));
+            Consumer<ShopTransactionResult> done = result -> {
+                if (!active || !player.isOnline()) return;
+                if (current(player, panel)) navigate(player, panel, view.category(), view.number(), view.query());
+                player.sendActionBar(Component.text(result.message(), result.success() ? NamedTextColor.GREEN : NamedTextColor.RED));
+            };
+            if (right) service.sellAsync(player, current, done);
+            else service.buyAsync(player, current, done);
         });
     }
 

@@ -1,9 +1,12 @@
 package dev.linqfy.bigCasares.modules.customcrossbow;
 
+import dev.linqfy.bigCasares.modules.netheritequest.BossSoulItem;
 import dev.linqfy.bigCasares.BigCasares;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.event.Event;
@@ -17,13 +20,18 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.CrossbowMeta;
 import org.bukkit.inventory.meta.FireworkMeta;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 public final class CustomCrossbowChargeListener implements Listener {
+    private static final NamespacedKey MANDINGA_ITEM_ID =
+        Objects.requireNonNull(NamespacedKey.fromString("bigcasares:item_id"));
+
 
     private final BigCasares plugin;
     private final CustomCrossbowData crossbowData;
@@ -72,14 +80,17 @@ public final class CustomCrossbowChargeListener implements Listener {
     }
 
     public boolean tryStartLoading(org.bukkit.entity.Player player) {
-        ItemStack crossbow = player.getInventory().getItemInMainHand();
+        ItemStack crossbow = InventoryCore.mainHand(player);
         if (crossbow == null || crossbow.getType() != Material.CROSSBOW || isAlreadyCharged(crossbow)) {
             return false;
         }
 
-        ItemStack offhand = player.getInventory().getItemInOffHand();
+        ItemStack offhand = InventoryCore.offHand(player);
         var chargeType = CustomCrossbowRules.resolveCharge(offhand.getType());
-        if (chargeType.isEmpty()) {
+        if (chargeType.isEmpty() || BossSoulItem.isSoul(offhand)) {
+            return false;
+        }
+        if (isMandingaGuitar(crossbow)) {
             return false;
         }
         if (chargeType.get() == CustomCrossbowChargeType.ECHO_SHARD && countEchoChargedCrossbows(player) >= settings.maxEchoChargedCrossbows()) {
@@ -124,8 +135,8 @@ public final class CustomCrossbowChargeListener implements Listener {
             return;
         }
 
-        ItemStack crossbow = player.getInventory().getItemInMainHand();
-        ItemStack offhand = player.getInventory().getItemInOffHand();
+        ItemStack crossbow = InventoryCore.mainHand(player);
+        ItemStack offhand = InventoryCore.offHand(player);
         if (!sameStackIgnoringAmount(crossbow, expectedCrossbow) || !sameStackIgnoringAmount(offhand, expectedOffhand)) {
             loadService.cancel(playerId);
             return;
@@ -138,10 +149,20 @@ public final class CustomCrossbowChargeListener implements Listener {
 
         CustomCrossbowLoadResult loadResult = result.get();
         crossbowData.writeCharge(crossbow, loadResult.chargeType(), loadResult.fireworkPower(), loadResult.chargeCount());
-        player.getInventory().setItemInMainHand(crossbow);
+        InventoryCore.setItemInMainHand(player, crossbow);
         consumeOffhandItem(player, offhand, loadResult.remainingOffhandAmount());
         player.updateInventory();
         player.playSound(player.getLocation(), Sound.ITEM_CROSSBOW_LOADING_END, 1.0f, 1.0f);
+    }
+
+    /** La guitarra de Mandinga usa una ballesta para disparar notas sin municion. */
+    private static boolean isMandingaGuitar(ItemStack item) {
+        if (!item.hasItemMeta()) {
+            return false;
+        }
+        String id = item.getItemMeta().getPersistentDataContainer()
+            .get(MANDINGA_ITEM_ID, PersistentDataType.STRING);
+        return "mandinga_guitar".equals(id);
     }
 
     private boolean sameStackIgnoringAmount(ItemStack current, ItemStack expected) {
@@ -179,21 +200,21 @@ public final class CustomCrossbowChargeListener implements Listener {
         }
 
         if (remaining <= 0) {
-            player.getInventory().setItemInOffHand(null);
+            InventoryCore.setItemInOffHand(player, null);
             return;
         }
         offhand.setAmount(remaining);
-        player.getInventory().setItemInOffHand(offhand);
+        InventoryCore.setItemInOffHand(player, offhand);
     }
 
     private int countEchoChargedCrossbows(org.bukkit.entity.Player player) {
         int total = 0;
-        for (ItemStack stack : player.getInventory().getStorageContents()) {
+        for (ItemStack stack : InventoryCore.storage(player)) {
             if (crossbowData.isEchoChargedCrossbow(stack)) {
                 total += Math.max(1, stack.getAmount());
             }
         }
-        if (crossbowData.isEchoChargedCrossbow(player.getInventory().getItemInOffHand())) {
+        if (crossbowData.isEchoChargedCrossbow(InventoryCore.offHand(player))) {
             total++;
         }
         return total;

@@ -134,7 +134,7 @@ class ShopTradeSafetyTest {
     void sellingTakesOnlyStacksWithTheExactIdentity() {
         TestShopPlayer account = new TestShopPlayer();
         ItemStack ghost = new ItemStack(Material.STICK, 5);
-        ItemStack plain = new ItemStack(Material.STICK, 1);
+        ItemStack plain = plainStack(Material.STICK, 1);
         account.storage[0] = ghost;
         account.storage[1] = plain;
         ShopItemResolver resolver = new ShopItemResolver(new CustomItemRegistry(),
@@ -156,7 +156,7 @@ class ShopTradeSafetyTest {
     @Test
     void aRefusedSaleDepositPutsBackTheExactItems() {
         TestShopPlayer account = new TestShopPlayer();
-        account.storage[3] = new ItemStack(Material.STICK, 7);
+        account.storage[3] = plainStack(Material.STICK, 7);
         Bank bank = new Bank(0.0);
         bank.refuseDeposits = true;
         ShopService service = new ShopService(vanillaResolver(), bank);
@@ -173,7 +173,7 @@ class ShopTradeSafetyTest {
     @Test
     void aSaleDepositThatPaysAndThenFailsKeepsTheItemsTaken() {
         TestShopPlayer account = new TestShopPlayer();
-        account.storage[0] = new ItemStack(Material.STONE, 32);
+        account.storage[0] = plainStack(Material.STONE, 32);
         Bank bank = new Bank(0.0);
         bank.creditThenError = true;
         ShopService service = new ShopService(vanillaResolver(), bank);
@@ -222,6 +222,16 @@ class ShopTradeSafetyTest {
         assertFalse(service.trade(account.player, tracker, true).success());
         assertEquals(1000.0, bank.balance, 1e-9);
         assertEquals(1, account.count(Material.COMPASS));
+    }
+
+    // ItemTransferPolicy checks metadata. Plain stacks have none, even without a Bukkit item factory.
+    private static ItemStack plainStack(Material type, int amount) {
+        return new ItemStack(type, amount) {
+            @Override
+            public boolean hasItemMeta() {
+                return false;
+            }
+        };
     }
 
     /** Without a server the registry cannot read item metadata; these stacks are plain vanilla items. */

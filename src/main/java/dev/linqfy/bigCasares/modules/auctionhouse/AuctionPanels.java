@@ -238,6 +238,7 @@ final class AuctionPanels {
         AuctionHouseService.BuyStatus status = controller.buy(player, listing.id());
         navigateBrowse(player, panel, back);
         player.sendActionBar(switch (status) {
+            case BLOCKED -> Component.text("No se puede realizar esta compra ahora.", NamedTextColor.RED);
             case BOUGHT -> Component.text("Compraste " + name(listing.item()) + ".", NamedTextColor.GREEN);
             case INSUFFICIENT_FUNDS -> Component.text("No te alcanza el saldo.", NamedTextColor.RED);
             case NOT_FOUND -> Component.text("Esa publicación ya no está disponible.", NamedTextColor.RED);

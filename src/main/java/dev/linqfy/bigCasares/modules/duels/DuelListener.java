@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.duels;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
@@ -74,7 +75,8 @@ final class DuelListener implements Listener {
             event.setCancelled(true);
             return;
         }
-        if (event.getFinalDamage() < player.getHealth() || holdsTotem(player, event.getCause())) {
+        if (event instanceof HarmProbeEvent
+            || event.getFinalDamage() < player.getHealth() || holdsTotem(player, event.getCause())) {
             return;
         }
         // Never let the duel kill: the loss is decided here, without drops or a respawn.
@@ -145,7 +147,8 @@ final class DuelListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onCommand(PlayerCommandPreprocessEvent event) {
         Player player = event.getPlayer();
-        if (!service.inArena(player) || player.hasPermission(BYPASS_PERMISSION)) {
+        if ((!service.inArena(player) && !service.ownsInventory(player.getUniqueId()))
+            || player.hasPermission(BYPASS_PERMISSION)) {
             return;
         }
         String message = event.getMessage();

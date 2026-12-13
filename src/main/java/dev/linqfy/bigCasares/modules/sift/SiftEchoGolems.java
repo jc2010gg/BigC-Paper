@@ -1,6 +1,9 @@
 package dev.linqfy.bigCasares.modules.sift;
 
+import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import com.destroystokyo.paper.entity.Pathfinder;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
+import dev.linqfy.bigCasares.modules.netheritequest.BossSoulItem;
 import dev.linqfy.bigCasares.content.ContentItemFactory;
 import dev.linqfy.bigCasares.dimension.runtime.ActiveDimension;
 import dev.linqfy.bigCasares.modules.model.JavaModelGateway;
@@ -422,14 +425,15 @@ final class SiftEchoGolems implements Listener {
     public void onSpawnEgg(PlayerInteractEvent event) {
         ItemStack item = event.getItem();
         Block clicked = event.getClickedBlock();
-        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || clicked == null || item == null || !inSift(clicked.getWorld())
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || clicked == null || item == null || event.getHand() == null
+            || !inSift(clicked.getWorld())
             || ContentItemFactory.idOf(item).filter(SiftItems.ECHO_GOLEM_SPAWN_EGG::equals).isEmpty()) {
             return;
         }
         event.setCancelled(true);
         Block target = clicked.getRelative(event.getBlockFace());
         if (spawnAt(target.getLocation().add(0.5, 0.0, 0.5)) != null && event.getPlayer().getGameMode() != GameMode.CREATIVE) {
-            item.subtract(1);
+            InventoryCore.editItem(event.getPlayer(), event.getHand(), stack -> stack.subtract(1));
         }
     }
 
@@ -467,15 +471,15 @@ final class SiftEchoGolems implements Listener {
             return;
         }
         Player player = event.getPlayer();
-        ItemStack held = player.getInventory().getItem(event.getHand());
+        ItemStack held = InventoryCore.getItem(player, event.getHand());
         if (held.getType() == Material.LEAD || held.getType() == Material.NAME_TAG) {
             return;
         }
         event.setCancelled(true);
-        if (held.getType() == Material.ECHO_SHARD) {
+        if (held.getType() == Material.ECHO_SHARD && !BossSoulItem.isSoul(held)) {
             if (golem.brain.bondTo(player.getUniqueId(), player.getName())) {
                 if (player.getGameMode() != GameMode.CREATIVE) {
-                    held.subtract(1);
+                    InventoryCore.editItem(player, event.getHand(), stack -> stack.subtract(1));
                 }
                 Location at = golem.body.getLocation();
                 golem.body.getWorld().spawnParticle(Particle.HEART, at.getX(), at.getY() + golem.body.getHeight() * 0.7, at.getZ(),
@@ -495,6 +499,9 @@ final class SiftEchoGolems implements Listener {
     /** {@code hurtServer} first lets go of the Soul Block, whatever the damage turns out to be. */
     @EventHandler(priority = EventPriority.LOWEST)
     public void onDamageStart(EntityDamageEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         Runtime golem = golems.get(event.getEntity().getUniqueId());
         if (golem != null && golem.brain.releaseCarriedSoul()) {
             golem.save();
@@ -503,6 +510,9 @@ final class SiftEchoGolems implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
+        if (event instanceof HarmProbeEvent) {
+            return;
+        }
         Runtime golem = golems.get(event.getEntity().getUniqueId());
         if (golem == null) {
             return;
@@ -986,7 +996,7 @@ final class SiftEchoGolems implements Listener {
                 return;
             }
             soulBlockStack().ifPresent(stack -> {
-                for (ItemStack left : online.getInventory().addItem(stack).values()) {
+                for (ItemStack left : InventoryCore.addItem(online, stack).values()) {
                     online.getWorld().dropItem(online.getLocation(), left);
                 }
             });

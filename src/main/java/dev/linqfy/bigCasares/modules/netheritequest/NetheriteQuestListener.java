@@ -1,21 +1,25 @@
 package dev.linqfy.bigCasares.modules.netheritequest;
 
 import org.bukkit.GameMode;
-import org.bukkit.Keyed;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.block.Crafter;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.CrafterCraftEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.inventory.PrepareSmithingEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
+import org.bukkit.inventory.SmithingTransformRecipe;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 
+import java.util.Arrays;
 import java.util.Set;
 
 final class NetheriteQuestListener implements Listener {
@@ -72,17 +76,54 @@ final class NetheriteQuestListener implements Listener {
         }, 2L);
     }
 
-    /** Netherite armor only comes from the quests; netherite tools still upgrade normally. */
+    /** No recipe may make netherite armor or spend a soul. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPrepareCraft(PrepareItemCraftEvent event) {
+        ItemStack result = event.getInventory().getResult();
+        if (result != null && NETHERITE_ARMOR.contains(result.getType())) {
+            event.getInventory().setResult(null);
+            return;
+        }
+        if (holdsSoul(event.getInventory().getMatrix())) {
+            event.getInventory().setResult(null);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onCrafterCraft(CrafterCraftEvent event) {
+        if (event.getResult() != null && NETHERITE_ARMOR.contains(event.getResult().getType())) {
+            event.setCancelled(true);
+            return;
+        }
+        if (event.getBlock().getState() instanceof Crafter crafter
+            && holdsSoul(crafter.getInventory().getContents())) {
+            event.setCancelled(true);
+        }
+    }
+
+    private static boolean holdsSoul(ItemStack[] inputs) {
+        return Arrays.stream(inputs).anyMatch(BossSoulItem::isSoul);
+    }
+
+    /** Netherite armor only comes from the quests; netherite tools still upgrade normally. Trims stay allowed. */
     @EventHandler(priority = EventPriority.HIGH)
     public void onSmithing(PrepareSmithingEvent event) {
         if (!blockSmithingArmor) {
             return;
         }
         ItemStack result = event.getResult();
-        Recipe recipe = event.getInventory().getRecipe();
-        if (result != null && NETHERITE_ARMOR.contains(result.getType())
-            && recipe instanceof Keyed keyed && keyed.getKey().getNamespace().equals("minecraft")) {
-            event.setResult(null);
+        if (result == null || !NETHERITE_ARMOR.contains(result.getType())) {
+            return;
         }
+        Recipe recipe = event.getInventory().getRecipe();
+        // Trimming keeps the same netherite piece; only a transform that starts from non-netherite armor is blocked.
+        if (!(recipe instanceof SmithingTransformRecipe)) {
+            return;
+        }
+        ItemStack base = event.getInventory().getItem(1);
+        if (base != null && NETHERITE_ARMOR.contains(base.getType())) {
+            return;
+        }
+        event.setResult(null);
     }
 }
