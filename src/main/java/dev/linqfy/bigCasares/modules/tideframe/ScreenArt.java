@@ -95,6 +95,14 @@ public final class ScreenArt {
         return new PixelImage(11, 11).button(0, 0, 11, 11, 0xa83232, 0xd86a6a, 0x5a1818);
     }
 
+    /**
+     * A button that cannot be pressed, sunk into the window. Its lit rim runs just under the label: a grey as light as
+     * the label's made the rim read as an underline ("_Pujar_$110_"), so it is kept well darker.
+     */
+    public static PixelImage disabledButton(int width) {
+        return new PixelImage(width, 11).button(0, 0, width, 11, 0x1b1b19, 0x0c0c0b, 0x2f2f2d);
+    }
+
     /** A slot's hover: the game's white wash over the item area. */
     public static PixelImage slotHover() {
         return new PixelImage(18, 18).fill(1, 1, 16, 16, PixelImage.rgba(0xffffff, 128));
@@ -155,7 +163,7 @@ public final class ScreenArt {
         }
     }
 
-    /** An amount short enough for the screens: 52.5, 5000, 13k, 999k, 1.2M, 45M. */
+    /** An amount short enough for the screens: 52.5, 5000, 13k, 999k, 1.2M, 45M, 2B, 7.5T (the letters /ah takes). */
     public static String amount(double value) {
         double abs = Math.abs(value);
         String compact;
@@ -165,11 +173,18 @@ public final class ScreenArt {
             compact = Long.toString(Math.round(abs));
         } else if (Math.round(abs / 1_000) < 1_000) {
             compact = Math.round(abs / 1_000) + "k";
+        } else if (Math.round(abs / 1e6) < 1_000) {
+            compact = short3(abs / 1e6) + "M";
+        } else if (Math.round(abs / 1e9) < 1_000) {
+            compact = short3(abs / 1e9) + "B";
         } else {
-            double millions = abs / 1_000_000;
-            compact = millions < 9.95 ? number(millions) + "M" : Math.round(millions) + "M";
+            compact = short3(Math.min(abs / 1e12, 999)) + "T";
         }
         return value < 0 ? "-" + compact : compact;
+    }
+
+    private static String short3(double value) {
+        return value < 9.95 ? number(value) : Long.toString(Math.round(value));
     }
 
     private static String number(double value) {

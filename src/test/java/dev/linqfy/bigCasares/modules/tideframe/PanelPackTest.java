@@ -249,7 +249,7 @@ class PanelPackTest {
         }
         assertThrows(IllegalArgumentException.class, () -> ScreenArt.tooltip(java.util.Collections.nCopies(11, "X"),
                 java.util.Collections.nCopies(11, ScreenArt.GRAY)));
-        PixelImage disabled = ScreenArt.fitted(new PixelImage(58, 11).button(0, 0, 58, 11, 0x1b1b19, 0x0c0c0b, 0x56544f),
+        PixelImage disabled = ScreenArt.fitted(ScreenArt.disabledButton(74),
                 "Reclamar todo", 0xFF555555);
         assertKnown(disabled, known, "disabled button");
         PixelImage hovered = ScreenArt.fitted(new PixelImage(46, 11).button(0, 0, 46, 11, 0x77777a, 0xa0a09c, 0x3a3a38),

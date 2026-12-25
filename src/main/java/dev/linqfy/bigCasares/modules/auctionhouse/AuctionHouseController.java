@@ -23,6 +23,8 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.logging.Level;
 
 /** Player-facing actions of the auction house shared by the command and the menus. */
@@ -38,6 +40,10 @@ final class AuctionHouseController {
     private final Executor mainThread;
     private final Set<UUID> inFlight = ConcurrentHashMap.newKeySet();
     private final InventoryCustody custody = inFlight::contains;
+    /** How an inventory is written in the records; a parameter because Paper's format needs a running server. */
+    private final Function<Player, String> snapshots;
+    /** Told when a hand-over that was being saved ends, well or not: a claims screen drawn meanwhile is out of date. */
+    private Consumer<Player> claimEnded = this::refreshClaims;
     /** The full-screen panels, when the tideframe-ui module offers them; the chest menus otherwise. */
     private AuctionPanels panels;
 
@@ -47,6 +53,12 @@ final class AuctionHouseController {
 
     AuctionHouseController(Plugin plugin, Server server, AuctionHouseService<ItemStack> service, AuctionMenus menus,
                            AsyncPersistence persistence, Executor mainThread) {
+        this(plugin, server, service, menus, persistence, mainThread, AuctionHouseController::inventorySnapshot);
+    }
+
+    AuctionHouseController(Plugin plugin, Server server, AuctionHouseService<ItemStack> service, AuctionMenus menus,
+                           AsyncPersistence persistence, Executor mainThread, Function<Player, String> snapshots) {
+        this.snapshots = snapshots;
         this.plugin = plugin;
         this.server = server;
         this.service = service;
@@ -78,6 +90,21 @@ final class AuctionHouseController {
         this.panels = panels;
     }
 
+    void onClaimEnded(Consumer<Player> listener) {
+        claimEnded = listener;
+    }
+
+    private void refreshClaims(Player player) {
+        if (panels != null) panels.claimEnded(player);
+        menus.claimEnded(player);
+    }
+
+    /** What the player's claim box can do right now. */
+    AuctionPanelPage.ClaimState claimState(UUID playerId) {
+        return AuctionPanelPage.ClaimState.of(service.claims(playerId).size(), service.hasPendingClaim(playerId),
+            inFlight.contains(playerId));
+    }
+
     /** The browse screen: the panel for a Java player with the pack, otherwise the chest menu. */
     void openBrowse(Player player) {
         if (panels == null || !panels.openBrowse(player)) menus.openBrowse(player, 0);
@@ -93,7 +120,7 @@ final class AuctionHouseController {
         }
         UUID playerId = player.getUniqueId();
         if (inFlight.contains(playerId)) {
-            player.sendMessage("§eTenés una operación en curso en la casa de subastas.");
+            player.sendMessage("§eTenés una operación en curso en el mercado.");
             return;
         }
         ItemStack item = InventoryCore.mainHand(player);
@@ -102,7 +129,7 @@ final class AuctionHouseController {
             return;
         }
         if (!ItemTransferPolicy.canTrade(item)) {
-            player.sendMessage("§cEse item no se puede subastar.");
+            player.sendMessage("§cEse ítem no se puede publicar en el mercado.");
             return;
         }
         if (service.pendingListing(playerId).isPresent()) {
@@ -116,7 +143,7 @@ final class AuctionHouseController {
         try {
             InventoryPayloadLimit.requireSize(item.serializeAsBytes(), InventoryPayloadLimit.ITEM_BYTES);
         } catch (IllegalStateException oversized) {
-            player.sendMessage("§cEse item supera el tamaño permitido para una subasta.");
+            player.sendMessage("§cEse ítem supera el tamaño permitido para una publicación.");
             return;
         }
         AuctionHouseService.ListingPreparation prepared = service.prepareListing(
@@ -124,13 +151,13 @@ final class AuctionHouseController {
         switch (prepared.status()) {
             case LISTED -> {
                 if (!inFlight.add(playerId)) {
-                    player.sendMessage("§eTenés una operación en curso en la casa de subastas.");
+                    player.sendMessage("§eTenés una operación en curso en el mercado.");
                     return;
                 }
                 PlayerDataCheckpoint.PendingSave pendingSave;
                 try {
                     InventoryCore.setItemInMainHand(player, null);
-                    service.recordListingOutcome(prepared.id(), inventorySnapshot(player));
+                    service.recordListingOutcome(prepared.id(), snapshots.apply(player));
                     String receipt = service.pendingListing(playerId).orElseThrow().getValue().receiptId();
                     pendingSave = PlayerDataCheckpoint.prepareSave(player, listingReceiptKey, receipt);
                 } catch (RuntimeException failure) {
@@ -216,7 +243,7 @@ final class AuctionHouseController {
         }
         UUID playerId = player.getUniqueId();
         if (inFlight.contains(playerId)) {
-            player.sendMessage("§eTenés una operación en curso en la casa de subastas.");
+            player.sendMessage("§eTenés una operación en curso en el mercado.");
             return;
         }
         if (service.hasPendingClaim(playerId)) {
@@ -233,7 +260,7 @@ final class AuctionHouseController {
             return;
         }
         if (!inFlight.add(playerId)) {
-            player.sendMessage("§eTenés una operación en curso en la casa de subastas.");
+            player.sendMessage("§eTenés una operación en curso en el mercado.");
             return;
         }
         List<ItemStack> leftovers = new ArrayList<>();
@@ -246,7 +273,7 @@ final class AuctionHouseController {
                     leftovers.add(item);
                 }
             }
-            service.recordClaimOutcome(playerId, inventorySnapshot(player), leftovers);
+            service.recordClaimOutcome(playerId, snapshots.apply(player), leftovers);
             String receipt = service.pendingClaim(playerId).orElseThrow().receiptId();
             pendingSave = PlayerDataCheckpoint.prepareSave(player, receiptKey, receipt);
         } catch (RuntimeException failure) {
@@ -260,20 +287,29 @@ final class AuctionHouseController {
         int remainingLeftovers = leftovers.size();
         PlayerDataCheckpoint.confirmAsync(pendingSave, persistence).whenCompleteAsync((ignored, error) -> {
             inFlight.remove(playerId);
-            if (error != null) {
-                if (player.isOnline()) {
-                    player.sendMessage("§cTu entrega quedó pendiente de revisión. Contactá a un administrador.");
+            Throwable failure = error;
+            if (failure == null) {
+                try {
+                    service.finishClaim(playerId);
+                } catch (RuntimeException notClosed) {
+                    failure = notClosed;
                 }
+            }
+            if (failure != null) {
                 server.getLogger().log(Level.SEVERE,
-                    "[AuctionHouse] Item handoff needs review for " + playerId, error);
+                    "[AuctionHouse] Item handoff needs review for " + playerId, failure);
+            }
+            if (!player.isOnline()) {
                 return;
             }
-            service.finishClaim(playerId);
-            if (player.isOnline()) {
+            if (failure != null) {
+                player.sendMessage("§cTu entrega quedó pendiente de revisión. Contactá a un administrador.");
+            } else {
                 player.sendMessage(remainingLeftovers == 0
                     ? "§aReclamaste " + delivered + " item(s)."
                     : "§eReclamaste " + delivered + " item(s); " + remainingLeftovers + " siguen pendientes por espacio o límite de inventario.");
             }
+            claimEnded.accept(player);
         }, mainThread);
     }
 
@@ -297,21 +333,24 @@ final class AuctionHouseController {
                 })
                 .whenCompleteAsync((confirmed, error) -> {
                     inFlight.remove(playerId);
-                    if (error != null) {
-                        server.getLogger().log(Level.SEVERE,
-                            "[AuctionHouse] Could not verify pending claim for " + playerId, error);
-                        if (player.isOnline()) {
-                            player.sendMessage("§cTenés una entrega pendiente de revisión. Contactá a un administrador.");
+                    boolean finished = false;
+                    Throwable failure = error;
+                    if (failure == null && Boolean.TRUE.equals(confirmed)) {
+                        try {
+                            service.finishClaim(playerId);
+                            finished = true;
+                        } catch (RuntimeException notClosed) {
+                            failure = notClosed;
                         }
-                        return;
                     }
-                    if (Boolean.TRUE.equals(confirmed)) {
-                        service.finishClaim(playerId);
-                        if (player.isOnline()) {
-                            player.sendMessage("§aSe confirmó tu entrega pendiente del mercado.");
-                        }
-                    } else if (player.isOnline()) {
-                        player.sendMessage("§cTenés una entrega pendiente de revisión. Contactá a un administrador.");
+                    if (failure != null) {
+                        server.getLogger().log(Level.SEVERE,
+                            "[AuctionHouse] Could not verify pending claim for " + playerId, failure);
+                    }
+                    if (player.isOnline()) {
+                        player.sendMessage(finished ? "§aSe confirmó tu entrega pendiente del mercado."
+                            : "§cTenés una entrega pendiente de revisión. Contactá a un administrador.");
+                        claimEnded.accept(player);
                     }
                 }, mainThread);
         });
@@ -358,9 +397,9 @@ final class AuctionHouseController {
         });
     }
 
-    private static String checkedInventorySnapshot(Player player) {
+    private String checkedInventorySnapshot(Player player) {
         try {
-            return inventorySnapshot(player);
+            return snapshots.apply(player);
         } catch (IllegalStateException oversized) {
             player.sendMessage("§cTu inventario supera el tamaño permitido para la transacción.");
             return null;

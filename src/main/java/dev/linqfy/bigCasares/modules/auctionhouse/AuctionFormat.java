@@ -1,5 +1,8 @@
 package dev.linqfy.bigCasares.modules.auctionhouse;
 
+import dev.linqfy.bigCasares.modules.tideframe.PixelFont;
+import dev.linqfy.bigCasares.modules.tideframe.ScreenArt;
+
 import java.time.Duration;
 import java.util.Locale;
 
@@ -11,6 +14,14 @@ public final class AuctionFormat {
 
     public static String money(long amount) {
         return "$" + String.format(Locale.ROOT, "%,d", amount);
+    }
+
+    /** The amount written whole if it fits, otherwise short: never cut, which would read as another amount. */
+    static String shortest(long amount, int width) {
+        for (String candidate : java.util.List.of(money(amount), "$" + amount)) {
+            if (PixelFont.get().width(candidate) <= width) return candidate;
+        }
+        return "$" + ScreenArt.amount(amount);
     }
 
     public static String remaining(Duration left) {
@@ -33,6 +44,17 @@ public final class AuctionFormat {
     public static String roman(int level) {
         String[] numerals = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
         return level >= 1 && level <= 10 ? numerals[level] : Integer.toString(level);
+    }
+
+    /** The longest price a player can type in the publish dialog. */
+    static final int PRICE_LENGTH = 16;
+
+    /** A price typed in a dialog. The dialog's own limit is only the client's word, so its length is checked again. */
+    static long typedPrice(String raw) {
+        if (raw == null || raw.length() > PRICE_LENGTH) {
+            throw new NumberFormatException("price is missing or too long");
+        }
+        return parsePrice(raw);
     }
 
     /** Parses a positive whole price such as {@code 1500}, {@code 1,500}, {@code 2k} or {@code 1.5m}. */

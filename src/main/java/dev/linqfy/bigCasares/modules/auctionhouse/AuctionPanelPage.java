@@ -18,6 +18,23 @@ record AuctionPanelPage<T>(int number, int count, List<T> rows) {
     static final int PAGE_SIZE = 16;
 
     /** Orders of the browse grid, cycled by its button. */
+    /** The claim box as the screen shows it. A hand-over is saved in the background, so it ends after the click. */
+    enum ClaimState {
+        /** Nothing waits. */
+        EMPTY,
+        /** Items wait and can be claimed. */
+        READY,
+        /** The items were handed over and that is being saved: they no longer wait, although the box still lists them. */
+        DELIVERING,
+        /** A hand-over could not be confirmed: an admin decides. */
+        REVIEW;
+
+        static ClaimState of(int waiting, boolean pending, boolean saving) {
+            if (pending) return saving ? DELIVERING : REVIEW;
+            return waiting == 0 ? EMPTY : READY;
+        }
+    }
+
     enum Sort {
         NEWEST("Recientes"), CHEAPEST("Baratas"), ENDING("Por vencer");
 

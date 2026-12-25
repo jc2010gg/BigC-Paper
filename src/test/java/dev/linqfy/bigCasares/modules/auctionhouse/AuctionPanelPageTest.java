@@ -1,5 +1,7 @@
 package dev.linqfy.bigCasares.modules.auctionhouse;
 
+import dev.linqfy.bigCasares.modules.tideframe.PixelFont;
+import dev.linqfy.bigCasares.modules.tideframe.ScreenArt;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -14,6 +16,7 @@ import java.util.UUID;
 import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AuctionPanelPageTest {
@@ -40,6 +43,38 @@ class AuctionPanelPageTest {
         assertEquals(0, none.number());
         assertEquals(1, none.count());
         assertTrue(none.rows().isEmpty());
+    }
+
+    @Test
+    void theClaimBoxTellsAHandOverBeingSavedFromOneUnderReview() {
+        assertEquals(AuctionPanelPage.ClaimState.EMPTY, AuctionPanelPage.ClaimState.of(0, false, false));
+        assertEquals(AuctionPanelPage.ClaimState.READY, AuctionPanelPage.ClaimState.of(2, false, false));
+        assertEquals(AuctionPanelPage.ClaimState.READY, AuctionPanelPage.ClaimState.of(2, false, true), "a sale is being saved");
+        assertEquals(AuctionPanelPage.ClaimState.DELIVERING, AuctionPanelPage.ClaimState.of(2, true, true));
+        assertEquals(AuctionPanelPage.ClaimState.REVIEW, AuctionPanelPage.ClaimState.of(2, true, false));
+    }
+
+    @Test
+    void amountsAreShortenedButNeverCut() {
+        assertEquals("$1,500", AuctionFormat.shortest(1_500, 50));
+        assertEquals("$1B", AuctionFormat.shortest(1_000_000_000L, 30));
+        assertEquals("2.5B", ScreenArt.amount(2_500_000_000.0));
+        assertEquals("999M", ScreenArt.amount(999_000_000));
+        assertEquals("1B", ScreenArt.amount(999_900_000));
+        assertEquals("999T", ScreenArt.amount(Long.MAX_VALUE));
+        for (long amount : new long[] {1, 9_999, 10_000, 1_000_000, 1_000_000_000L, 999_000_000_000L, Long.MAX_VALUE}) {
+            assertTrue(PixelFont.get().width(ScreenArt.amount(amount)) <= 25, "fits under a slot: " + amount);
+        }
+        assertTrue(PixelFont.get().width("Buscar") <= 45 && PixelFont.get().width("Mercado") <= 45, "the headings");
+    }
+
+    @Test
+    void theServerChecksATypedPriceAgain() {
+        assertEquals(1_500, AuctionFormat.typedPrice("1500"));
+        assertEquals(2_000, AuctionFormat.typedPrice("2k"));
+        for (String bad : new String[] {null, "", "00000000000001500", "9".repeat(5_000), "1e9999999", "-5", "1.5"}) {
+            assertThrows(RuntimeException.class, () -> AuctionFormat.typedPrice(bad));
+        }
     }
 
     @Test
