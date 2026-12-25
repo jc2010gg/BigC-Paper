@@ -4,6 +4,7 @@ import dev.linqfy.bigCasares.items.CustomItemRegistry;
 import dev.linqfy.bigCasares.modules.alexscaves.core.enchant.ModEnchantment;
 import dev.linqfy.bigCasares.modules.alexscaves.core.enchant.ModEnchantments;
 import dev.linqfy.bigCasares.modules.alexscaves.core.magnetism.MagnetismService;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.GameMode;
@@ -133,7 +134,7 @@ public final class MagneticItemAbilities implements Listener {
         boolean azure = !isAzure(held);
         meta.getPersistentDataContainer().set(polarityKey, PersistentDataType.BYTE, (byte) (azure ? 1 : 0));
         held.setItemMeta(meta);
-        event.getPlayer().sendActionBar(LegacyComponentSerializer.legacySection().deserialize(
+        ActionBarSlot.show(event.getPlayer(), LegacyComponentSerializer.legacySection().deserialize(
             azure ? "§9Polaridad azul: atrae" : "§cPolaridad escarlata: repele"));
         event.getPlayer().playSound(event.getPlayer().getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 0.6f, azure ? 1.4f : 0.9f);
     }

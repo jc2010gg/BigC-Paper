@@ -17,6 +17,7 @@ import dev.linqfy.bigCasares.modules.discord.DiscordIntegrationModule;
 import dev.linqfy.bigCasares.modules.moderation.AuditEvent;
 import dev.linqfy.bigCasares.modules.moderation.AuditSeverity;
 import dev.linqfy.bigCasares.modules.servercontrol.VanishSessionRegistry;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import dev.linqfy.bigCasares.platform.ClientPlatform;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 import io.papermc.paper.connection.PlayerConfigurationConnection;
@@ -1627,7 +1628,7 @@ public final class AuthModule implements PluginModule {
             if (!player.getWorld().equals(limbo)) {
                 teleportOwned(player, state, limboSpawn);
             }
-            player.sendActionBar(Component.text(state.registered() ? "Iniciá sesión" : "Registrate",
+            ActionBarSlot.show(player, Component.text(state.registered() ? "Iniciá sesión" : "Registrate",
                     NamedTextColor.LIGHT_PURPLE)
                 .append(Component.text(" · " + (remaining / 1000L) + "s", NamedTextColor.GRAY)));
         }

@@ -1,5 +1,7 @@
 package dev.linqfy.bigCasares.modules.piranhas;
 
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
+
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Entity;
 import org.bukkit.event.EventHandler;
@@ -34,7 +36,7 @@ final class PiranhaListener implements Listener {
         if (runtime.isPiranha(event.getEntity())) {
             event.setCancelled(true);
             event.getPlayer().damage(1.0, event.getEntity());
-            event.getPlayer().sendActionBar(ChatColor.RED + "¡La piraña te mordió la mano!");
+            ActionBarSlot.show(event.getPlayer(), ChatColor.RED + "¡La piraña te mordió la mano!");
         }
     }
 }

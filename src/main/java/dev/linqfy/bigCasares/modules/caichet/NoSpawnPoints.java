@@ -1,5 +1,7 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
+
 import com.destroystokyo.paper.event.player.PlayerSetSpawnEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -75,6 +77,6 @@ final class NoSpawnPoints implements Listener {
     }
 
     private static void refuse(Player player) {
-        player.sendActionBar(Component.text(MESSAGE, NamedTextColor.GRAY));
+        ActionBarSlot.show(player, Component.text(MESSAGE, NamedTextColor.GRAY));
     }
 }

@@ -8,6 +8,7 @@ import dev.linqfy.bigCasares.modules.casino.world.CasinoItems;
 import dev.linqfy.bigCasares.modules.casino.world.CasinoText;
 import dev.linqfy.bigCasares.modules.casino.world.DisplayKit;
 import dev.linqfy.bigCasares.modules.casino.world.Frame;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
@@ -165,13 +166,13 @@ public final class SlotMachine extends Attraction {
         betIndex.put(clicker.getUniqueId(), index);
         context.sound(frame.at(0, 1, 0.4), Sound.BLOCK_AMETHYST_BLOCK_HIT, 0.7f, 1.5f);
         refreshLabels(clicker);
-        clicker.sendActionBar(Component.text("Apuesta: " + context.chips(settings.bets().get(index))
+        ActionBarSlot.show(clicker, Component.text("Apuesta: " + context.chips(settings.bets().get(index))
             + " · tirá de la palanca"));
     }
 
     private void pull(Player clicker) {
         if (spinTick >= 0) {
-            clicker.sendActionBar(Component.text("La máquina está girando..."));
+            ActionBarSlot.show(clicker, Component.text("La máquina está girando..."));
             return;
         }
         long amount = settings.bets().get(betIndex.getOrDefault(clicker.getUniqueId(), 0) % settings.bets().size());
@@ -252,7 +253,7 @@ public final class SlotMachine extends Attraction {
             case LOSE -> {
                 context.escrow().settle(key(winner), 0);
                 if (online != null) {
-                    online.sendActionBar(Component.text(result.nearMiss() ? "¡Uff! Casi..." : "Nada esta vez."));
+                    ActionBarSlot.show(online, Component.text(result.nearMiss() ? "¡Uff! Casi..." : "Nada esta vez."));
                     context.sound(frame.at(0, 1.5, 0.4), Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, 0.6f);
                 }
             }

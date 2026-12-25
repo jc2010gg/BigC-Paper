@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
 import dev.linqfy.bigCasares.module.runtime.InventoryCore;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.kyori.adventure.text.Component;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
@@ -35,7 +36,7 @@ public final class LiquidListener implements Listener {
         event.setCancelled(true);
         if (LiquidRiser.full()) {
             // tope de capas moviendose a la vez: el balde no se vacia
-            event.getPlayer().sendActionBar(Component.text(
+            ActionBarSlot.show(event.getPlayer(), Component.text(
                     "Hay demasiado líquido moviéndose, esperá un momento."));
             return;
         }

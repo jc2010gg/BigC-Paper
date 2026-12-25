@@ -3,6 +3,7 @@ package dev.linqfy.bigCasares.modules.sift;
 import dev.linqfy.bigCasares.content.ContentItemFactory;
 import dev.linqfy.bigCasares.dimension.NamespacedId;
 import dev.linqfy.bigCasares.module.runtime.InventoryCore;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.FluidCollisionMode;
@@ -120,11 +121,11 @@ final class SiftSpawnEggs implements Listener {
         event.setCancelled(true);
         World world = clicked != null ? clicked.getWorld() : player.getWorld();
         if (use == Use.SPAWNER) {
-            player.sendActionBar(Component.text("Un spawner no acepta este huevo.", NamedTextColor.GRAY));
+            ActionBarSlot.show(player, Component.text("Un spawner no acepta este huevo.", NamedTextColor.GRAY));
             return;
         }
         if (egg.spawner() == null || !inSift.test(world)) {
-            player.sendActionBar(Component.text(egg.spawner() == null
+            ActionBarSlot.show(player, Component.text(egg.spawner() == null
                 ? "El huevo de " + egg.name() + " está desactivado."
                 : "El huevo de " + egg.name() + " solo funciona dentro de The Sift.", NamedTextColor.GRAY));
             return;

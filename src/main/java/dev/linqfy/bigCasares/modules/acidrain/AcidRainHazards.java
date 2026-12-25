@@ -1,5 +1,7 @@
 package dev.linqfy.bigCasares.modules.acidrain;
 
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
+
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -18,6 +20,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.ThrownPotion;
+import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.PotionMeta;
@@ -32,7 +35,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -63,6 +65,11 @@ final class AcidRainHazards {
     private final Map<UUID, Long> lastCleanseMessage = new HashMap<>();
     private final Map<UUID, Long> lastFill = new HashMap<>();
     private final NamespacedKey flaskKey;
+    private final AcidRainEffectMarks<PotionEffectType> effects = new AcidRainEffectMarks<>();
+    /** Players no acid touches ({@code bigcasares.acidrain.bypass}); every hazard asks before it hurts or slows. */
+    private java.util.function.Predicate<Player> immune = player -> false;
+    /** True while this class itself changes a player's effects. */
+    private boolean applying;
     private long now;
 
     AcidRainHazards(Plugin plugin, Supplier<AcidRainSettings> settings,
@@ -87,11 +94,12 @@ final class AcidRainHazards {
                 continue;
             }
             hurtInPuddle(player, hazards.puddles());
-            if (hazards.cleanse().water() && player.isInWater()) {
-                cleanse(player, "El agua te sacó el ácido de encima.");
-            }
             if (!active || !storm.worlds().isAffected(player.getWorld().getName())) {
                 continue;
+            }
+            // Only where it is raining acid: anywhere else water is just water.
+            if (hazards.cleanse().water() && player.isInWater()) {
+                cleanse(player, "El agua te sacó el ácido de encima.");
             }
             AcidRainExposureSnapshot seen = exposure.apply(player);
             String id = player.getUniqueId().toString();
@@ -119,6 +127,7 @@ final class AcidRainHazards {
      */
     void corrodeByHit(Player player) {
         AcidRainCorrosionSettings corrosion = settings.get().hazards().corrosion();
+        if (!corrosion.enabled() || !vulnerable(player)) return;
         java.util.List<EquipmentSlot> worn = new java.util.ArrayList<>();
         for (EquipmentSlot slot : ARMOR) {
             ItemStack piece = player.getInventory().getItem(slot);
@@ -132,7 +141,7 @@ final class AcidRainHazards {
         player.getWorld().spawnParticle(Particle.DUST, player.getLocation().add(0, 1.0, 0), 10, 0.3, 0.5, 0.3, 0.0,
             ACID_DUST);
         play(player.getLocation(), "BLOCK_FIRE_EXTINGUISH", 0.6f, 1.3f);
-        player.sendActionBar(net.kyori.adventure.text.Component.text("El zombi corroído te comió la armadura",
+        ActionBarSlot.show(player, net.kyori.adventure.text.Component.text("El zombi corroído te comió la armadura",
             net.kyori.adventure.text.format.NamedTextColor.RED));
     }
 
@@ -202,11 +211,13 @@ final class AcidRainHazards {
             return false;
         }
         AcidRainFlaskSettings flask = settings.get().hazards().flask();
-        Location at = potion.getLocation();
-        Entity thrower = potion.getShooter() instanceof Entity entity ? entity : null;
         for (LivingEntity living : affected) {
             setIntensity.accept(living, 0.0);
         }
+        // Switched off, a flask filled before breaks like plain glass.
+        if (!flask.enabled()) return true;
+        Location at = potion.getLocation();
+        Entity thrower = potion.getShooter() instanceof Entity entity ? entity : null;
         for (LivingEntity living : at.getWorld().getLivingEntities()) {
             if (living.getLocation().distanceSquared(at) > flask.radius() * flask.radius() || isAcidMob(living)
                 || living instanceof Player player && !vulnerable(player)) {
@@ -214,19 +225,81 @@ final class AcidRainHazards {
             }
             living.damage(flask.damage(), thrower);
             if (flask.poisonTicks() > 0) {
-                living.addPotionEffect(new PotionEffect(PotionEffectType.POISON, flask.poisonTicks(), 0, false, true, true));
+                afflict(living, new PotionEffect(PotionEffectType.POISON, flask.poisonTicks(), 0, false, true, true));
             }
         }
         at.getWorld().spawnParticle(Particle.DUST, at, 30, flask.radius() / 2, 0.3, flask.radius() / 2, 0.0, ACID_DUST);
         play(at, "BLOCK_LAVA_EXTINGUISH", 0.8f, 1.4f);
         AcidRainPuddleSettings puddle = settings.get().hazards().puddles();
-        if (flask.leavesPuddle()) {
+        if (flask.leavesPuddle() && puddle.enabled()) {
             spawnPuddle(groundBelow(at), puddle, Math.max(40, puddle.durationTicks() / 2));
         }
         return true;
     }
 
+    void immune(java.util.function.Predicate<Player> immune) {
+        this.immune = Objects.requireNonNull(immune, "immune");
+    }
+
+    /** Whether the acid can hurt this entity: anything but a player it does not affect. */
+    boolean canHurt(Entity entity) {
+        return !(entity instanceof Player player) || vulnerable(player);
+    }
+
+    /**
+     * Gives an effect of the acid and, for a player, remembers it as the acid's, also when a stronger one from elsewhere
+     * keeps it hidden. When a longer one of the same strength stays instead, there is nothing of the acid's to remember.
+     */
+    void afflict(LivingEntity target, PotionEffect effect) {
+        if (!(target instanceof Player player)) {
+            target.addPotionEffect(effect);
+            return;
+        }
+        // One just like it was already there, or the change was refused: nothing new to remember, and it may not be ours.
+        if (carries(player, effect)) return;
+        applying = true;
+        try {
+            player.addPotionEffect(effect);
+        } finally {
+            applying = false;
+        }
+        if (carries(player, effect)) {
+            effects.applied(player.getUniqueId(), effect.getType(), effect.getAmplifier(), effect.getDuration(), tick());
+        }
+    }
+
+    private static boolean carries(Player player, PotionEffect effect) {
+        return carried(player, effect.getType()).stream().anyMatch(carried ->
+            carried.getAmplifier() == effect.getAmplifier() && carried.getDuration() == effect.getDuration());
+    }
+
+    /** The game changed a player's effects for a reason other than the acid ({@link #afflict} and washing it off). */
+    void effectChanged(EntityPotionEffectEvent event) {
+        if (applying) return;
+        UUID id = event.getEntity().getUniqueId();
+        PotionEffect given = event.getNewEffect();
+        if (given == null) {
+            effects.removed(id, event.getModifiedType());
+            return;
+        }
+        // Nothing of that type was left: an old mark says nothing about this one.
+        if (event.getAction() == EntityPotionEffectEvent.Action.ADDED) effects.removed(id, given.getType());
+        else effects.given(id, given.getType(), given.getAmplifier(), given.getDuration(), tick());
+    }
+
+    /** The player's effects of one type: the visible one and, under it, the weaker and longer ones waiting for their turn. */
+    private static List<PotionEffect> carried(Player player, PotionEffectType type) {
+        List<PotionEffect> all = new java.util.ArrayList<>();
+        for (PotionEffect at = player.getPotionEffect(type); at != null; at = at.getHiddenPotionEffect()) all.add(at);
+        return all;
+    }
+
+    private long tick() {
+        return plugin.getServer().getCurrentTick();
+    }
+
     void forget(UUID playerId) {
+        effects.forget(playerId);
         puddles.forget(playerId.toString());
         corrosion.forget(playerId.toString());
         lastCleanseMessage.remove(playerId);
@@ -234,6 +307,7 @@ final class AcidRainHazards {
     }
 
     void shutdown() {
+        effects.clear();
         puddles.clear();
         corrosion.clear();
         lastCleanseMessage.clear();
@@ -260,7 +334,7 @@ final class AcidRainHazards {
     // ---- internals ---------------------------------------------------------------------------
 
     private void hurtInPuddle(Player player, AcidRainPuddleSettings settings) {
-        if (puddles.size() == 0) {
+        if (!settings.enabled() || puddles.size() == 0) {
             return;
         }
         Location at = player.getLocation();
@@ -271,7 +345,7 @@ final class AcidRainHazards {
             player.damage(settings.damage());
         }
         if (settings.slownessTicks() > 0) {
-            player.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, settings.slownessTicks(), 0, false, true, true));
+            afflict(player, new PotionEffect(PotionEffectType.SLOWNESS, settings.slownessTicks(), 0, false, true, true));
         }
     }
 
@@ -339,14 +413,28 @@ final class AcidRainHazards {
         decontaminate.accept(player.getUniqueId());
     }
 
+    /** Removes the effects the acid gave the player, and only those: what a mob, a boss or a potion put there stays. */
     private boolean stripEffects(Player player) {
+        UUID id = player.getUniqueId();
         boolean removed = false;
-        for (PotionEffectType type : acidEffects()) {
-            if (player.hasPotionEffect(type)) {
+        for (PotionEffectType type : effects.types(id)) {
+            List<PotionEffect> all = carried(player, type);
+            List<PotionEffect> kept = effects.foreign(id, type, all, PotionEffect::getAmplifier, PotionEffect::getDuration, tick());
+            if (kept.size() == all.size()) continue;
+            applying = true;
+            try {
                 player.removePotionEffect(type);
-                removed = true;
+                // From the weakest up, each alone, so the game stacks them again as they were.
+                for (PotionEffect other : kept.reversed()) {
+                    player.addPotionEffect(new PotionEffect(type, other.getDuration(), other.getAmplifier(), other.isAmbient(),
+                        other.hasParticles(), other.hasIcon()));
+                }
+            } finally {
+                applying = false;
             }
+            removed = true;
         }
+        effects.forget(id);
         return removed;
     }
 
@@ -357,36 +445,12 @@ final class AcidRainHazards {
         Long last = lastCleanseMessage.get(id);
         if (removed && (last == null || now - last >= CLEANSE_MESSAGE_COOLDOWN)) {
             lastCleanseMessage.put(id, now);
-            player.sendActionBar(Component.text(message, NamedTextColor.AQUA));
+            ActionBarSlot.show(player, Component.text(message, NamedTextColor.AQUA));
         }
     }
 
-    /** Effects the storm can put on a player: the level effects plus puddle slowness and spit/flask poison. */
-    private Set<PotionEffectType> acidEffects() {
-        java.util.LinkedHashSet<PotionEffectType> types = new java.util.LinkedHashSet<>();
-        types.add(PotionEffectType.POISON);
-        types.add(PotionEffectType.SLOWNESS);
-        for (AcidRainLevel level : AcidRainLevel.values()) {
-            for (String raw : settings.get().settingsFor(level).effects()) {
-                PotionEffectType type = switch (raw.trim().toUpperCase(java.util.Locale.ROOT)) {
-                    case "POISON" -> PotionEffectType.POISON;
-                    case "WEAKNESS" -> PotionEffectType.WEAKNESS;
-                    case "SLOWNESS", "SLOW" -> PotionEffectType.SLOWNESS;
-                    case "NAUSEA", "CONFUSION" -> PotionEffectType.NAUSEA;
-                    case "BLINDNESS" -> PotionEffectType.BLINDNESS;
-                    case "WITHER" -> PotionEffectType.WITHER;
-                    default -> null;
-                };
-                if (type != null) {
-                    types.add(type);
-                }
-            }
-        }
-        return types;
-    }
-
-    private static boolean vulnerable(Player player) {
-        return player.isValid() && !player.isDead()
+    private boolean vulnerable(Player player) {
+        return player.isValid() && !player.isDead() && !immune.test(player)
             && (player.getGameMode() == GameMode.SURVIVAL || player.getGameMode() == GameMode.ADVENTURE);
     }
 

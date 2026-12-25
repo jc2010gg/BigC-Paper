@@ -3,7 +3,6 @@ package dev.linqfy.bigCasares.modules.tideframe;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
-import net.kyori.adventure.title.TitlePart;
 import org.bukkit.Location;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.Player;
@@ -43,6 +42,7 @@ public final class NativeMenus implements Listener {
     private final Map<UUID,View> views = new HashMap<>();
     private BukkitTask tick;
     private long ticks;
+    private static final String TITLE_OWNER="panel";
     private static final Title.Times TIMES = Title.Times.times(Duration.ZERO, Duration.ofSeconds(6), Duration.ZERO);
 
     private static final class View {
@@ -128,7 +128,7 @@ public final class NativeMenus implements Listener {
         View view=views.remove(player.getUniqueId());
         if(view!=null) {
             if(view.catcher!=null) view.catcher.remove();
-            if(player.isOnline()) TitleSlot.clear(player);
+            if(player.isOnline()) TitleSlot.clear(player,TITLE_OWNER);
             view.panel.closed();
         }
     }
@@ -147,7 +147,8 @@ public final class NativeMenus implements Listener {
             List<Panel.Hover> h=highlights(view);
             boolean close=PanelText.closeAt(view.x,view.y);
             if(close!=view.closeHover || !h.equals(view.highlights)) draw(view);
-            else view.player.sendTitlePart(TitlePart.SUBTITLE,PanelText.cursor(view.x,view.y));
+            // Another module's title went over the panel: drawing only the pointer would put it under that title.
+            else if(!TitleSlot.subtitle(view.player,PanelText.cursor(view.x,view.y),TITLE_OWNER)) draw(view);
         }
     }
     /** Moves the box with the player, and creates it again if another plugin removed it or refused to move it. */
@@ -211,7 +212,7 @@ public final class NativeMenus implements Listener {
         view.highlights=highlights(view);
         view.closeHover=PanelText.closeAt(view.x,view.y);
         Component art=view.highlights.isEmpty()&&!view.closeHover?view.body:PanelText.render(view.panel,view.x,view.y);
-        view.player.showTitle(Title.title(art,PanelText.cursor(view.x,view.y),TIMES));
+        TitleSlot.show(view.player,Title.title(art,PanelText.cursor(view.x,view.y),TIMES),TITLE_OWNER);
         view.dirty=false;
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)

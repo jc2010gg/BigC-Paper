@@ -8,6 +8,7 @@ import dev.linqfy.bigCasares.modules.casino.CasinoContext;
 import dev.linqfy.bigCasares.modules.casino.world.CasinoItems;
 import dev.linqfy.bigCasares.modules.casino.world.CasinoText;
 import dev.linqfy.bigCasares.modules.casino.world.DisplayKit;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
@@ -253,7 +254,7 @@ public final class DebtCollector {
             dismiss(agent, "§c[AFIP] §fDeuda saldada. El Estado le agradece su contribución.");
         } else {
             debtor.sendMessage("§c[AFIP] §7Saldo pendiente: §c" + context.chips(after) + "§7. Nos volveremos a ver.");
-            debtor.sendActionBar(Component.text("Deuda: " + context.chips(after)));
+            ActionBarSlot.show(debtor, Component.text("Deuda: " + context.chips(after)));
         }
     }
 

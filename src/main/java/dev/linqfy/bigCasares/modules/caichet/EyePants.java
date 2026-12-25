@@ -11,6 +11,7 @@ import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.module.runtime.InventoryCustody;
 import dev.linqfy.bigCasares.module.runtime.PlayerDataCheckpoint;
 import dev.linqfy.bigCasares.modules.auth.AuthReadiness;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Material;
@@ -310,7 +311,7 @@ final class EyePants implements Runnable, Listener {
             return;
         }
         if (InventoryCore.firstEmpty(player) < 0) {
-            player.sendActionBar(Component.text("Tenes Pantalones del Ojo esperando: libera lugar en el inventario.",
+            ActionBarSlot.show(player, Component.text("Tenes Pantalones del Ojo esperando: libera lugar en el inventario.",
                 NamedTextColor.GRAY));
             return;
         }

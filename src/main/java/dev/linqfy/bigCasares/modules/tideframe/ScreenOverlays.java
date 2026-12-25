@@ -57,16 +57,27 @@ public final class ScreenOverlays {
         return drawable(player) && !menus.anyOpen(player);
     }
 
-    /**
-     * Draws {@code art} (256 x 144, overlay colours only) for the player; false when it cannot be drawn now, including
-     * while a module's title is on screen.
-     */
-    public boolean show(Player player, PixelImage art) {
+    /** Art ready to send. Turning the canvas into text is the costly part, and the same drawing serves every player. */
+    public static final class Drawing {
+        private final Title title;
+
+        private Drawing(Title title) {
+            this.title = title;
+        }
+    }
+
+    /** Prepares {@code art} (256 x 144, overlay colours only); keep the result instead of preparing it again. */
+    public static Drawing prepare(PixelImage art) {
+        return new Drawing(Title.title(PanelText.overlay(art), Component.empty(), TIMES));
+    }
+
+    /** Draws it for the player; false when it cannot be drawn now, including while a module's title is on screen. */
+    public boolean show(Player player, Drawing drawing) {
         if (!available(player)) {
             if (player != null) showing.remove(player.getUniqueId());
             return false;
         }
-        long token = TitleSlot.showPassive(player, Title.title(PanelText.overlay(art), Component.empty(), TIMES));
+        long token = TitleSlot.showPassive(player, drawing.title);
         if (token < 0) {
             showing.remove(player.getUniqueId());
             return false;

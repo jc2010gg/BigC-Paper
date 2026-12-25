@@ -1,5 +1,7 @@
 package dev.linqfy.bigCasares.modules.quadrants;
 
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
+
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
@@ -78,7 +80,7 @@ final class QuadrantRuntime {
             ? lastZones.remove(player.getUniqueId())
             : lastZones.put(player.getUniqueId(), current);
         if (current != null && previous != current) {
-            player.sendActionBar("§7Entraste a la zona " + current.label());
+            ActionBarSlot.show(player, "§7Entraste a la zona " + current.label());
         }
     }
 

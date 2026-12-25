@@ -7,6 +7,7 @@ import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.InventoryCustody;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
 import dev.linqfy.bigCasares.modules.tideframe.NativeMenus;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.milkbowl.vault.economy.Economy;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.PluginCommand;
@@ -146,7 +147,7 @@ public final class AuctionHouseModule implements PluginModule {
             }, clock, plugin.getLogger());
         liveController = new LiveAuctionController(plugin.getServer(), live, new LiveAuctionMenus(live, bank, clock),
             controller, clock, ZoneId.systemDefault(), new org.bukkit.NamespacedKey(plugin, "live_auction_deposit"),
-            org.bukkit.entity.Player::sendActionBar, persistence, AsyncPersistence.mainThread(plugin, scope));
+            ActionBarSlot::show, persistence, AsyncPersistence.mainThread(plugin, scope));
         attachLivePanels();
         registrations.ownCleanup("live-auction", this::detachLive);
         registrations.registerListener("live-auction-listener", new LiveAuctionListener(liveController));

@@ -8,6 +8,7 @@ import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.module.runtime.InventoryCustody;
 import dev.linqfy.bigCasares.module.runtime.PlayerDataCheckpoint;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -714,7 +715,7 @@ final class ToffyEventRuntime implements Listener {
                 if (!text.text().isBlank()) player.sendMessage(text.text());
             }
             case TITLE -> TitleSlot.send(player, text.text(), text.subtitle(), TITLE_FADE_IN, TITLE_STAY, TITLE_FADE_OUT);
-            case ACTIONBAR -> player.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(text.text()));
+            case ACTIONBAR -> ActionBarSlot.show(player, LegacyComponentSerializer.legacySection().deserialize(text.text()));
             case NONE -> {
             }
         }

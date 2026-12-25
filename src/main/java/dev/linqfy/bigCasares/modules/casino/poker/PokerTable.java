@@ -12,6 +12,7 @@ import dev.linqfy.bigCasares.modules.casino.world.DisplayKit;
 import dev.linqfy.bigCasares.modules.casino.world.EntityGroup;
 import dev.linqfy.bigCasares.modules.casino.world.Frame;
 import dev.linqfy.bigCasares.modules.casino.world.CasinoText;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Sound;
@@ -279,7 +280,7 @@ public final class PokerTable extends CardTable {
         if (player != null) {
             List<Card> cards = hand.holeCards(seat);
             HandValue value = hand.value(seat);
-            player.sendActionBar(net.kyori.adventure.text.Component.text("Tus cartas: "
+            ActionBarSlot.show(player, net.kyori.adventure.text.Component.text("Tus cartas: "
                 + cards.get(0).rank().label() + cards.get(0).suit().symbol() + " "
                 + cards.get(1).rank().label() + cards.get(1).suit().symbol()
                 + (value == null ? "" : " · " + value.label())));

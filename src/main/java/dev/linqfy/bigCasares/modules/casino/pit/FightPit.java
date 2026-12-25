@@ -10,6 +10,7 @@ import dev.linqfy.bigCasares.modules.casino.world.CasinoItems;
 import dev.linqfy.bigCasares.modules.casino.world.CasinoMenu;
 import dev.linqfy.bigCasares.modules.casino.world.CasinoText;
 import dev.linqfy.bigCasares.modules.casino.world.Frame;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
@@ -506,7 +507,7 @@ public final class FightPit extends Attraction {
         if (location.getWorld() != frame.world() || Math.abs(dx) > RADIUS + 0.7 || Math.abs(dz) > RADIUS + 0.7
             || Math.abs(location.getY() - frame.y()) > 4) {
             player.teleport(frame.at(0, 0, 0));
-            player.sendActionBar(Component.text("¡De acá no se sale hasta que termine!"));
+            ActionBarSlot.show(player, Component.text("¡De acá no se sale hasta que termine!"));
         }
     }
 

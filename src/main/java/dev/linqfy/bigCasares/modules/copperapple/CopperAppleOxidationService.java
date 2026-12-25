@@ -2,6 +2,7 @@ package dev.linqfy.bigCasares.modules.copperapple;
 
 import dev.linqfy.bigCasares.items.CustomItemRegistry;
 import dev.linqfy.bigCasares.module.runtime.InventoryCore;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
@@ -233,11 +234,11 @@ public final class CopperAppleOxidationService {
             ? policy.millisUntilNextStage(createdAt(stack), currentTimeMillis.getAsLong())
             : 0L;
         if (!oxidationEnabled) {
-            player.sendActionBar("§7Oxidación desactivada");
+            ActionBarSlot.show(player, "§7Oxidación desactivada");
         } else if (remaining <= 0L) {
-            player.sendActionBar("§3Oxidación: §f" + stageLabel(stage) + " §7(máxima)");
+            ActionBarSlot.show(player, "§3Oxidación: §f" + stageLabel(stage) + " §7(máxima)");
         } else {
-            player.sendActionBar("§6Oxidación: §f" + stageLabel(stage)
+            ActionBarSlot.show(player, "§6Oxidación: §f" + stageLabel(stage)
                 + " §8| §7Siguiente etapa: §f" + formatDuration(remaining));
         }
     }

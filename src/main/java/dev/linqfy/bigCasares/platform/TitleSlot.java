@@ -1,6 +1,8 @@
 package dev.linqfy.bigCasares.platform;
 
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.title.Title;
+import net.kyori.adventure.title.TitlePart;
 import org.bukkit.entity.Player;
 
 import java.time.Duration;
@@ -30,6 +32,38 @@ public final class TitleSlot {
         LEDGER.hold(player.getUniqueId(), millis(sent.times()));
     }
 
+    /** {@link #show}, remembering whose it is: {@link #subtitle} and {@link #clear(Player, String)} only touch their own. */
+    public static void show(Player player, Title title, String owner) {
+        Title sent = withTimes(title);
+        player.showTitle(sent);
+        LEDGER.hold(player.getUniqueId(), millis(sent.times()), owner);
+    }
+
+    /**
+     * Shows a decorative title that is redrawn all the time (faces on the screen) unless another module's title holds the
+     * slot: a notice is never drawn over. Returns false when it was not shown.
+     */
+    public static boolean offer(Player player, Title title, String owner) {
+        Title sent = withTimes(title);
+        if (!LEDGER.offer(player.getUniqueId(), millis(sent.times()), owner)) return false;
+        player.showTitle(sent);
+        return true;
+    }
+
+    /** Changes the subtitle under {@code owner}'s title; false when another title is on screen (the owner draws its own again). */
+    public static boolean subtitle(Player player, Component subtitle, String owner) {
+        if (!LEDGER.heldBy(player.getUniqueId(), owner)) return false;
+        player.sendTitlePart(TitlePart.SUBTITLE, subtitle);
+        return true;
+    }
+
+    /** A title without a subtitle at all (Bedrock draws an empty one as a grey box). */
+    public static void titleOnly(Player player, Component title, Title.Times times) {
+        LEDGER.hold(player.getUniqueId(), millis(times));
+        player.sendTitlePart(TitlePart.TIMES, times);
+        player.sendTitlePart(TitlePart.TITLE, title);
+    }
+
     /** The title as it is sent: with its own times, or the defaults when it has none. */
     static Title withTimes(Title title) {
         return title.times() == null ? Title.title(title.title(), title.subtitle(), Title.DEFAULT_TIMES) : title;
@@ -49,15 +83,15 @@ public final class TitleSlot {
         LEDGER.hold(player.getUniqueId(), ((long) in + shown + out) * TICK_MILLIS);
     }
 
-    /** Holds the slot for a title sent in parts ({@code sendTitlePart}) with these times. */
-    public static void hold(Player player, Title.Times times) {
-        LEDGER.hold(player.getUniqueId(), millis(times));
-    }
-
     /** Clears whatever title is on screen and frees the slot. */
     public static void clear(Player player) {
         player.clearTitle();
         LEDGER.cleared(player.getUniqueId());
+    }
+
+    /** Clears the title only while it is still {@code owner}'s: one shown over it since is left alone. */
+    public static void clear(Player player, String owner) {
+        if (LEDGER.heldBy(player.getUniqueId(), owner)) clear(player);
     }
 
     /** True while a module's title is on screen: passive art waits. */

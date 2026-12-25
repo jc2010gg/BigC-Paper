@@ -10,6 +10,7 @@ import dev.linqfy.bigCasares.modules.netheritequest.NetheriteQuestBook.PendingSo
 import dev.linqfy.bigCasares.modules.netheritequest.NetheriteQuestBook.PlayerView;
 import dev.linqfy.bigCasares.modules.netheritequest.NetheriteQuestBook.Progress;
 import dev.linqfy.bigCasares.modules.netheritequest.NetheriteQuestBook.ProgressStatus;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Server;
@@ -253,7 +254,7 @@ final class NetheriteQuestRuntime {
             case COMPLETED -> complete(player, piece);
             case ADVANCED -> {
                 if (notice) {
-                    player.sendActionBar("§6" + piece.displayName() + ": §e" + (long) progress.current()
+                    ActionBarSlot.show(player, "§6" + piece.displayName() + ": §e" + (long) progress.current()
                         + "§7/§e" + progress.target() + " §7" + piece.objectiveName());
                 }
             }

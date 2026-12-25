@@ -5,6 +5,7 @@ import dev.linqfy.bigCasares.modules.tideframe.Panel;
 import dev.linqfy.bigCasares.modules.tideframe.PixelFont;
 import dev.linqfy.bigCasares.modules.tideframe.PixelImage;
 import dev.linqfy.bigCasares.modules.tideframe.ScreenArt;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
@@ -123,7 +124,7 @@ final class LiveAuctionPanels {
         });
         AuctionPanels.tab(panel, ScreenArt.NAV_X, "gold_ingot", "Mercado", () -> {
             if (!player.hasPermission(AuctionHouseCommand.USE_PERMISSION)) {
-                player.sendActionBar(Component.text("No tenés permiso para usar el mercado.", NamedTextColor.RED));
+                ActionBarSlot.show(player, Component.text("No tenés permiso para usar el mercado.", NamedTextColor.RED));
                 return;
             }
             AuctionPanels market = controller.market().panels();
@@ -290,7 +291,7 @@ final class LiveAuctionPanels {
             try {
                 amount = AuctionFormat.parsePrice(raw == null ? "" : raw);
             } catch (NumberFormatException | ArithmeticException invalid) {
-                player.sendActionBar(Component.text("Monto inválido: " + raw, NamedTextColor.RED));
+                ActionBarSlot.show(player, Component.text("Monto inválido: " + raw, NamedTextColor.RED));
                 return;
             }
             // Bound to the lot it was opened for: confirmed after that lot ended, it bids on nothing.

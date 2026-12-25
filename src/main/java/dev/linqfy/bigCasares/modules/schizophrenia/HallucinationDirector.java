@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.schizophrenia;
 
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import io.papermc.paper.entity.LookAnchor;
@@ -276,12 +277,12 @@ final class HallucinationDirector {
             boolean strong = beat % 2 == 0;
             episode.timeline().at(tick, () -> {
                 player.playSound(player.getLocation(), Sound.ENTITY_WARDEN_HEARTBEAT, SoundCategory.PLAYERS, 1.2f, 1f);
-                player.sendActionBar(Component.text(strong ? "♥ ♥ ♥" : "♥", NamedTextColor.DARK_RED));
+                ActionBarSlot.show(player, Component.text(strong ? "♥ ♥ ♥" : "♥", NamedTextColor.DARK_RED));
             });
         }
         episode.timeline().at(tick + 10, () -> {
             player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_BREATH, SoundCategory.PLAYERS, 1f, 0.7f);
-            player.sendActionBar(Component.empty());
+            ActionBarSlot.show(player, Component.empty());
         });
         return true;
     }
@@ -734,7 +735,7 @@ final class HallucinationDirector {
             episode.timeline().at(now + i * 18L, () -> whisperChat(player, spoken));
         }
         episode.timeline().at(now + (3 + intensity) * 18L + 10, () -> {
-            player.sendActionBar(Component.text(name.toUpperCase(java.util.Locale.ROOT), NamedTextColor.DARK_RED,
+            ActionBarSlot.show(player, Component.text(name.toUpperCase(java.util.Locale.ROOT), NamedTextColor.DARK_RED,
                 TextDecoration.BOLD));
             player.playSound(player.getLocation(), Sound.ENTITY_ENDERMAN_STARE, SoundCategory.HOSTILE, 1f, 0.5f);
         });
@@ -1114,7 +1115,7 @@ final class HallucinationDirector {
         if (tension > 0.6 && now % 80 == 0 && random.nextDouble() < 0.4) {
             String line = SchizophreniaLines.pick(SchizophreniaLines.WHISPERS, random);
             if (random.nextBoolean()) {
-                player.sendActionBar(Component.text(line, NamedTextColor.DARK_GRAY, TextDecoration.ITALIC));
+                ActionBarSlot.show(player, Component.text(line, NamedTextColor.DARK_GRAY, TextDecoration.ITALIC));
             } else {
                 whisperChat(player, line);
             }

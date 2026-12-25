@@ -4,6 +4,7 @@ import dev.linqfy.bigCasares.module.PluginModule;
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.RuntimeRegistrationScope;
 import dev.linqfy.bigCasares.modules.quadrants.quests.PvpQuestController;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.ServicePriority;
@@ -135,7 +136,7 @@ public final class QuadrantModule implements PluginModule {
         for (Player player : plugin.getServer().getOnlinePlayers()) {
             UUID playerId = player.getUniqueId();
             if (current.combat().expire(playerId)) {
-                player.sendActionBar("§aYa no estás en combate.");
+                ActionBarSlot.show(player, "§aYa no estás en combate.");
                 continue;
             }
             if (!current.isTagged(player)) {
@@ -152,7 +153,7 @@ public final class QuadrantModule implements PluginModule {
                     player.teleport(back.get());
                 }
             }
-            player.sendActionBar("§c⚔ En combate: " + current.combat().remainingSeconds(playerId) + "s");
+            ActionBarSlot.show(player, "§c⚔ En combate: " + current.combat().remainingSeconds(playerId) + "s");
         }
     }
 }

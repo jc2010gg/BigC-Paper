@@ -3,6 +3,7 @@ package dev.linqfy.bigCasares.modules.duels;
 import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
 import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.module.runtime.InventoryCustody;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -913,7 +914,7 @@ final class DuelService implements InventoryCustody {
                     PlayerTeleportEvent.TeleportCause.PLUGIN);
                 player.setFallDistance(0f);
             }
-            player.sendActionBar(Component.text("⚔ " + (left / 60) + ":" + String.format("%02d", left % 60),
+            ActionBarSlot.show(player, Component.text("⚔ " + (left / 60) + ":" + String.format("%02d", left % 60),
                 NamedTextColor.YELLOW));
         });
     }

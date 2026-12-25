@@ -1,10 +1,10 @@
 package dev.linqfy.bigCasares.modules.mutango;
 
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.title.Title;
-import net.kyori.adventure.title.TitlePart;
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
@@ -199,13 +199,11 @@ final class MutangoCinematic {
                 }
                 TitleSlot.show(player, javaTitle);
             } else if (display.actionBar()) {
-                player.sendActionBar(component);
+                ActionBarSlot.show(player, component);
             } else {
                 // Bedrock: solo el titulo grande (sin subtitulo vacio, que Geyser dibuja como un cuadrado gris); Bedrock
                 // lo achica solo si no entra en la pantalla
-                TitleSlot.hold(player, times);
-                player.sendTitlePart(TitlePart.TIMES, times);
-                player.sendTitlePart(TitlePart.TITLE, component);
+                TitleSlot.titleOnly(player, component, times);
             }
         }
     }

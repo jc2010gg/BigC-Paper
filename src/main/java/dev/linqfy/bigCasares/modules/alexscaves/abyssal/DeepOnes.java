@@ -6,6 +6,7 @@ import dev.linqfy.bigCasares.modules.alexscaves.core.mob.ModMobCatalog;
 import dev.linqfy.bigCasares.modules.alexscaves.core.mob.ModMobContext;
 import dev.linqfy.bigCasares.modules.alexscaves.core.mob.ModMobType;
 import dev.linqfy.bigCasares.modules.alexscaves.core.spawn.BiomeSpawnTable.SpawnCategory;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Difficulty;
@@ -140,7 +141,7 @@ public final class DeepOnes {
         if (before != after) {
             Player online = Bukkit.getPlayer(player);
             if (online != null) {
-                online.sendActionBar(Component.text(reactionMessage(after)));
+                ActionBarSlot.show(online, Component.text(reactionMessage(after)));
             }
         }
     }

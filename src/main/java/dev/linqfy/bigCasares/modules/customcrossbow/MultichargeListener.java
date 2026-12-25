@@ -2,6 +2,7 @@ package dev.linqfy.bigCasares.modules.customcrossbow;
 
 import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.InventoryCore;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import io.papermc.paper.event.entity.EntityLoadCrossbowEvent;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
@@ -91,7 +92,7 @@ final class MultichargeListener implements Listener {
         ItemStack ammo = loaded.getFirst();
         int extra = player.getGameMode() == GameMode.CREATIVE ? 4 : reserveExtraAmmo(player, ammo);
         data.loadMagazine(crossbow, ammo, CrossbowEnchantmentRules.magazineSize(extra));
-        player.sendActionBar(net.kyori.adventure.text.Component.text("Multicarga: " + data.rounds(crossbow) + "/5"));
+        ActionBarSlot.show(player, net.kyori.adventure.text.Component.text("Multicarga: " + data.rounds(crossbow) + "/5"));
     }
 
     private boolean supported(ItemStack item) {
@@ -129,6 +130,6 @@ final class MultichargeListener implements Listener {
         // next paid round here keeps both the client model and native use ready.
         data.prepareNextShot(event.getBow());
         player.setCooldown(Material.CROSSBOW, CrossbowEnchantmentRules.SHOT_INTERVAL_TICKS);
-        player.sendActionBar(net.kyori.adventure.text.Component.text("Multicarga: " + data.rounds(event.getBow()) + "/5"));
+        ActionBarSlot.show(player, net.kyori.adventure.text.Component.text("Multicarga: " + data.rounds(event.getBow()) + "/5"));
     }
 }

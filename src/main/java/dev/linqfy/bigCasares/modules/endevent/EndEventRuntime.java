@@ -6,6 +6,7 @@ import dev.linqfy.bigCasares.module.runtime.BukkitRuntimeRegistrations;
 import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.modules.auth.AuthReadiness;
 import dev.linqfy.bigCasares.modules.auth.AuthReadyEvent;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -1149,7 +1150,7 @@ public final class EndEventRuntime implements Listener {
         for (Player player : Bukkit.getOnlinePlayers()) {
             service.combatUntil(player.getUniqueId()).ifPresent(until -> {
                 long seconds = Math.max(0L, Duration.between(now, until).toSeconds() + 1L);
-                player.sendActionBar("§cEn combate: §f" + seconds + "s");
+                ActionBarSlot.show(player, "§cEn combate: §f" + seconds + "s");
             });
         }
     }

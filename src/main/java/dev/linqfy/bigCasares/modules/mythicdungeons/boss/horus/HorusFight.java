@@ -8,6 +8,7 @@ import dev.linqfy.bigCasares.modules.mythicdungeons.boss.MythicBossSupport;
 import dev.linqfy.bigCasares.modules.mythicdungeons.boss.horus.HorusDirector.Stage;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterContext;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterController;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.title.Title;
@@ -256,7 +257,7 @@ final class HorusFight implements BossEncounterController {
                 to = center.withY(floorY + THRONE_HEIGHT);
                 sound(position, Sound.ENTITY_ENDER_DRAGON_GROWL, 2.0F, 1.3F);
                 for (Player player : players) {
-                    player.sendActionBar(text("§6Horus se retira al cielo... §esu Ojo despierta bajo la arena"));
+                    ActionBarSlot.show(player, text("§6Horus se retira al cielo... §esu Ojo despierta bajo la arena"));
                 }
             }
             case SUMMON -> {
@@ -336,7 +337,7 @@ final class HorusFight implements BossEncounterController {
                 }
                 if (tick % 20 == 0) {
                     for (Player player : players) {
-                        player.sendActionBar(text("§eOjos de Horus: §6" + swarm.remaining()));
+                        ActionBarSlot.show(player, text("§eOjos de Horus: §6" + swarm.remaining()));
                     }
                 }
             }
@@ -376,10 +377,10 @@ final class HorusFight implements BossEncounterController {
         HorusPoint start = HorusGlidePath.clampInside(position, center, ARENA_RADIUS).withY(floorY + ALTITUDE);
         path = HorusGlidePath.plan(start, point(target.getLocation()), center, ARENA_RADIUS, floorY);
         director.glidePlanned(path.totalTicks());
-        target.sendActionBar(text("§c¡Horus se lanza en picada sobre vos! §eSalí de la línea dorada"));
+        ActionBarSlot.show(target, text("§c¡Horus se lanza en picada sobre vos! §eSalí de la línea dorada"));
         for (Player player : players) {
             if (!player.getUniqueId().equals(glideTarget)) {
-                player.sendActionBar(text("§6Horus planea sobre " + target.getName() + "§6: §esalí de la línea"));
+                ActionBarSlot.show(player, text("§6Horus planea sobre " + target.getName() + "§6: §esalí de la línea"));
             }
         }
     }

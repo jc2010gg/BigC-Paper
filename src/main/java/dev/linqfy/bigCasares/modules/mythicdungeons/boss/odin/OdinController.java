@@ -5,6 +5,7 @@ import dev.linqfy.bigCasares.modules.mythicdungeons.DungeonBounds;
 import dev.linqfy.bigCasares.modules.mythicdungeons.boss.MythicBossSupport;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterContext;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterController;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.title.Title;
@@ -509,7 +510,7 @@ final class OdinController implements BossEncounterController {
             if (fight.stage() == OdinFight.Stage.WINDUP && player.getUniqueId().equals(target)) {
                 continue; // ese ya recibe el aviso de que lo apuntan
             }
-            player.sendActionBar(component);
+            ActionBarSlot.show(player, component);
         }
     }
 
@@ -642,7 +643,7 @@ final class OdinController implements BossEncounterController {
     }
 
     private static void actionBar(Player player, String legacy) {
-        player.sendActionBar(LEGACY.deserialize(legacy));
+        ActionBarSlot.show(player, LEGACY.deserialize(legacy));
     }
 
     private static void title(Player player, String title, String subtitle, int stayTicks) {

@@ -9,6 +9,7 @@ import dev.linqfy.bigCasares.modules.casino.table.CardTable;
 import dev.linqfy.bigCasares.modules.casino.table.ChipMenu;
 import dev.linqfy.bigCasares.modules.casino.table.TableButton;
 import dev.linqfy.bigCasares.modules.casino.world.Frame;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import org.bukkit.Bukkit;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
@@ -269,7 +270,7 @@ public final class BlackjackTable extends CardTable {
             actions.add(new TableButton("§f§lDOBLAR", TableButton.GOLD, clicker -> doubleAction(seat)));
         }
         buttons(seat, actions);
-        player.sendActionBar(net.kyori.adventure.text.Component.text("Tenés " + round.hand(seat).describe()
+        ActionBarSlot.show(player, net.kyori.adventure.text.Component.text("Tenés " + round.hand(seat).describe()
             + " · ¿Pedís o te plantás?"));
         context.sound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.7f, 1.4f);
     }

@@ -864,7 +864,8 @@ acid-rain:
       interval-seconds: 10
       amount: 1
       levels: [TOXIC, CHEMICAL]
-    # Meterse al agua o tomar leche saca la contaminación y los efectos del ácido.
+    # Meterse al agua (mientras llueve ácido en ese mundo) o tomar leche saca la contaminación y los efectos que puso
+    # el ácido; los que vienen de otro lado (un mob, una poción) quedan.
     cleanse:
       water: true
       milk: true
@@ -881,7 +882,8 @@ acid-rain:
   # Pantalla de la lluvia ácida: cartel con la cuenta del aviso, ácido en los bordes de la vista mientras te mojás,
   # destello al quemarte y una línea en la barra de acción (expuesto o a salvo, contaminación, daño y protección).
   # Con el pack y tideframe-ui se dibuja; sin el pack o en Bedrock, la misma información en texto.
-  # Reemplaza a la vieja sección "actionbar", que ya no se usa.
+  # Apagada, la tormenta sigue igual (contaminación y daño), solo que no se ve. Los avisos de otros módulos en la
+  # barra de acción tienen prioridad. Reemplaza a la vieja sección "actionbar", que ya no se usa.
   screen-hud:
     enabled: true
   sounds:

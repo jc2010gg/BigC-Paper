@@ -6,6 +6,7 @@ import dev.linqfy.bigCasares.modules.model.JavaModelHandle;
 import dev.linqfy.bigCasares.modules.mythicdungeons.boss.MythicBossSupport;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterContext;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterController;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.title.Title;
@@ -481,7 +482,7 @@ final class ZeusController implements BossEncounterController {
         setBase("idle");
         playOnce("lanza");
         boss.getWorld().playSound(boss.getLocation(), Sound.ITEM_TRIDENT_RETURN, SoundCategory.HOSTILE, 2.0F, 0.6F);
-        target.sendActionBar(LEGACY.deserialize("§c¡Zeus te apunta con su lanza! §f¡Salí de la marca!"));
+        ActionBarSlot.show(target, LEGACY.deserialize("§c¡Zeus te apunta con su lanza! §f¡Salí de la marca!"));
         target.playSound(target.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, SoundCategory.HOSTILE, 1.0F, 1.6F);
     }
 
@@ -778,7 +779,7 @@ final class ZeusController implements BossEncounterController {
     private void actionBar(List<Player> players, String text) {
         Component component = LEGACY.deserialize(text);
         for (Player player : players) {
-            player.sendActionBar(component);
+            ActionBarSlot.show(player, component);
         }
     }
 
@@ -788,6 +789,6 @@ final class ZeusController implements BossEncounterController {
             return;
         }
         feedbackAt.put(player.getUniqueId(), tick);
-        player.sendActionBar(LEGACY.deserialize(text));
+        ActionBarSlot.show(player, LEGACY.deserialize(text));
     }
 }

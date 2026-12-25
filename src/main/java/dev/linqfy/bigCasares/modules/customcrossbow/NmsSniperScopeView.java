@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.modules.customcrossbow;
 
 import dev.linqfy.bigCasares.module.runtime.InventoryCore;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -114,12 +115,12 @@ final class NmsSniperScopeView implements SniperScopeView {
             report(failure);
             player.updateInventory();
         }
-        player.sendActionBar(Component.empty());
+        ActionBarSlot.show(player, Component.empty());
     }
 
     @Override
     public void charge(Player player, int hearts) {
-        player.sendActionBar(Component.text("Francotirador: " + hearts + "/6 ♥ | Mantené para cargar · Soltá para disparar"));
+        ActionBarSlot.show(player, Component.text("Francotirador: " + hearts + "/6 ♥ | Mantené para cargar · Soltá para disparar"));
     }
 
     private void report(Throwable failure) {

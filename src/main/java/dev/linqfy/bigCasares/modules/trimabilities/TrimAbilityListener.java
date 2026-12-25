@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.modules.trimabilities;
 
 import dev.linqfy.bigCasares.combat.HarmProbeEvent;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -37,7 +38,7 @@ final class TrimAbilityListener implements Listener {
                 ThreadLocalRandom.current().nextDouble());
             if (adjusted <= 0.0) {
                 event.setCancelled(true);
-                player.sendActionBar("§d¡Esquivado!");
+                ActionBarSlot.show(player, "§d¡Esquivado!");
             } else if (adjusted != event.getDamage()) {
                 event.setDamage(adjusted);
             }

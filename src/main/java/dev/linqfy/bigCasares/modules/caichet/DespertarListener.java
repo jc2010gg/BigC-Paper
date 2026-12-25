@@ -1,5 +1,7 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
+
 import net.kyori.adventure.text.Component;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
@@ -23,7 +25,7 @@ public final class DespertarListener implements Listener {
     public void onConsume(PlayerItemConsumeEvent event) {
         if (DreamItems.isWakeDrink(event.getItem()) && HotelWorld.isHotel(event.getPlayer().getWorld())) {
             event.setCancelled(true);
-            event.getPlayer().sendActionBar(Component.text("Ya estás despierto."));
+            ActionBarSlot.show(event.getPlayer(), Component.text("Ya estás despierto."));
         }
     }
 

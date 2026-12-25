@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.modules.grapplinghook;
 
 import dev.linqfy.bigCasares.items.CustomItemRegistry;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -204,7 +205,7 @@ public final class GrapplingHookListener implements Listener {
             return;
         }
         if (cooldowns.isOnCooldown(player.getUniqueId(), now)) {
-            player.sendActionBar("§cGrappling Hook en cooldown");
+            ActionBarSlot.show(player, "§cGrappling Hook en cooldown");
             playSound(player, plan.cooldown());
             return;
         }

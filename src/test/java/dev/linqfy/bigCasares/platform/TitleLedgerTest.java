@@ -66,6 +66,33 @@ class TitleLedgerTest {
         assertTrue(ledger.showPassive(ANA) >= 0L);
     }
 
+    /** The review case: Relleno redraws its faces every four ticks. It yields to a notice and never clears one. */
+    @Test
+    void aTitleRedrawnAllTheTimeYieldsToANoticeAndHoldsAgainstTheWeather() {
+        assertTrue(ledger.offer(ANA, 450L, "relleno"));
+        assertEquals(-1L, ledger.showPassive(ANA), "the rain waits for the faces");
+        assertTrue(ledger.offer(ANA, 450L, "relleno"), "its own last face does not stop the next one");
+
+        ledger.hold(ANA, 3_000L);
+        assertFalse(ledger.offer(ANA, 450L, "relleno"), "a boss's title is not drawn over");
+        now += 3_000L;
+        assertTrue(ledger.offer(ANA, 450L, "relleno"));
+    }
+
+    @Test
+    void anOwnerOnlyRecognisesItsOwnTitle() {
+        ledger.hold(ANA, 6_000L, "panel");
+        assertTrue(ledger.heldBy(ANA, "panel"));
+        assertFalse(ledger.offer(ANA, 450L, "relleno"), "the faces do not replace an open panel");
+        ledger.hold(ANA, 1_000L);
+        assertFalse(ledger.heldBy(ANA, "panel"), "a boss's title went over the panel: closing it must not clear that title");
+        ledger.hold(ANA, 6_000L, "panel");
+        now += 60_000L;
+        assertTrue(ledger.heldBy(ANA, "panel"), "a panel nobody replaced is still what is on screen");
+        ledger.cleared(ANA);
+        assertFalse(ledger.heldBy(ANA, "panel"));
+    }
+
     @Test
     void playersWhoLeftWhileHoldingAreSweptOnceTheirTitlesFaded() {
         for (int index = 0; index < 300; index++) {

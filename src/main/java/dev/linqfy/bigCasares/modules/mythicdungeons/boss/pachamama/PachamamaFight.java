@@ -7,6 +7,7 @@ import dev.linqfy.bigCasares.modules.mythicdungeons.MandingaGuitarPactRule;
 import dev.linqfy.bigCasares.modules.mythicdungeons.boss.MythicBossSupport;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterContext;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterController;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Color;
@@ -692,7 +693,7 @@ final class PachamamaFight implements BossEncounterController {
         for (Player player : players) {
             int progress = dealHold.progress(player.getUniqueId());
             if (progress > 0 && progress % 20 == 0) {
-                player.sendActionBar(LEGACY.deserialize("§4Pacto con Mandinga... §f"
+                ActionBarSlot.show(player, LEGACY.deserialize("§4Pacto con Mandinga... §f"
                     + (3 - progress / 20) + "s §7(levantate para arrepentirte)"));
             }
             if (player.getUniqueId().equals(done)) {
@@ -919,7 +920,7 @@ final class PachamamaFight implements BossEncounterController {
 
     private void actionBar(List<Player> players, String text) {
         for (Player player : players) {
-            player.sendActionBar(LEGACY.deserialize(text));
+            ActionBarSlot.show(player, LEGACY.deserialize(text));
         }
     }
 
@@ -927,7 +928,7 @@ final class PachamamaFight implements BossEncounterController {
         Long last = hints.get(player.getUniqueId());
         if (last == null || tick - last >= HINT_COOLDOWN_TICKS) {
             hints.put(player.getUniqueId(), tick);
-            player.sendActionBar(LEGACY.deserialize(text));
+            ActionBarSlot.show(player, LEGACY.deserialize(text));
         }
     }
 

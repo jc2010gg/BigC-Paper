@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.villagermood;
 
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -139,7 +140,7 @@ final class VillagerMoodRuntime {
             String reason = depression > 0 && annoyance > 0 ? "deprimido y harto de vos"
                 : depression > 0 ? "deprimido (depresión " + depression + "/" + settings.depression().maxLevel() + ")"
                 : "harto de vos";
-            player.sendActionBar(ChatColor.GOLD + "El aldeano está " + reason + ": precios +"
+            ActionBarSlot.show(player, ChatColor.GOLD + "El aldeano está " + reason + ": precios +"
                 + Math.round(fraction * 100) + "%");
         }
     }
@@ -159,7 +160,7 @@ final class VillagerMoodRuntime {
         player.sendMessage(speaker() + pick(settings.insults()));
         villager.getWorld().playSound(villager.getLocation(), Sound.ENTITY_VILLAGER_NO, 1.0f, 0.8f);
         villager.getWorld().spawnParticle(Particle.ANGRY_VILLAGER, villager.getEyeLocation(), 5, 0.3, 0.3, 0.3);
-        player.sendActionBar(ChatColor.RED + "Te subió los precios por pesado ("
+        ActionBarSlot.show(player, ChatColor.RED + "Te subió los precios por pesado ("
             + policy.annoyanceLevel(read(villager, annoyanceKey)) + "/" + settings.spam().maxLevel() + ")");
         // Close the window so the new prices apply when it is reopened.
         nextTick.accept(() -> {

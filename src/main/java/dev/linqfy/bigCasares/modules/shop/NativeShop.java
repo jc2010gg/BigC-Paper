@@ -7,6 +7,7 @@ import dev.linqfy.bigCasares.modules.tideframe.Panel;
 import dev.linqfy.bigCasares.modules.tideframe.PixelFont;
 import dev.linqfy.bigCasares.modules.tideframe.PixelImage;
 import dev.linqfy.bigCasares.modules.tideframe.ScreenArt;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
@@ -94,7 +95,7 @@ final class NativeShop {
             if (right || !current(player, panel)) return;
             var missions = plugin.getMissionModule();
             if (missions == null || !missions.isEnabled()) {
-                player.sendActionBar(Component.text("Las misiones no están disponibles.", NamedTextColor.GRAY));
+                ActionBarSlot.show(player, Component.text("Las misiones no están disponibles.", NamedTextColor.GRAY));
                 return;
             }
             missions.openHud(player, MissionHudView.DAILY_LIST);
@@ -169,13 +170,13 @@ final class NativeShop {
             if (!current(player, panel)) return;
             ShopEntry current = offer.resolve(catalog, right);
             if (current == null) {
-                player.sendActionBar(Component.text("Esta operación no está disponible.", NamedTextColor.RED));
+                ActionBarSlot.show(player, Component.text("Esta operación no está disponible.", NamedTextColor.RED));
                 return;
             }
             Consumer<ShopTransactionResult> done = result -> {
                 if (!active || !player.isOnline()) return;
                 if (current(player, panel)) navigate(player, panel, view.category(), view.number(), view.query());
-                player.sendActionBar(Component.text(result.message(), result.success() ? NamedTextColor.GREEN : NamedTextColor.RED));
+                ActionBarSlot.show(player, Component.text(result.message(), result.success() ? NamedTextColor.GREEN : NamedTextColor.RED));
             };
             if (right) service.sellAsync(player, current, done);
             else service.buyAsync(player, current, done);

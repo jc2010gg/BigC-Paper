@@ -16,6 +16,8 @@ import java.util.Locale;
  * every row), so the haze is drawn from the very edge of the canvas and the centre of the view stays clear.
  */
 final class AcidRainScreens {
+    /** The haze repeats after this many frames (the bubbles after five), so each one is drawn once and kept. */
+    static final int FRAMES = 10;
     static final int LEFT = 12, RIGHT = 243, TOP = 7, BOTTOM = 136;
     private static final int FAINT = 56, SOFT = 128, STRONG = 242, SOLID = 255;
     private static final PixelFont FONT = PixelFont.get();
@@ -129,6 +131,7 @@ final class AcidRainScreens {
      * an orange crown for a moment. Puffs are centred outside the view, so only their rounded caps reach in.
      */
     static PixelImage exposed(AcidRainLevel level, int frame, boolean burned) {
+        double breath = 2 * Math.PI * Math.floorMod(frame, FRAMES) / FRAMES;
         AcidRainLevel safe = level == null ? AcidRainLevel.ACID : level;
         PixelImage art = new PixelImage(256, 144);
         double grow = switch (safe) {
@@ -144,7 +147,7 @@ final class AcidRainScreens {
             for (int x = 0; x < 256; x++) {
                 double depth = -1, lit = 0;
                 for (Puff puff : puffs) {
-                    double r = puff.r() + grow + 1.3 * Math.sin(frame * 0.9 + puff.phase());
+                    double r = puff.r() + grow + 1.3 * Math.sin(breath + puff.phase());
                     double dx = x - puff.x(), dy = y - puff.y();
                     double d = Math.sqrt(dx * dx + dy * dy);
                     double inside = r - d;

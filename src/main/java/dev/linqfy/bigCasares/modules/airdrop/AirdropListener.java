@@ -14,6 +14,7 @@ import org.bukkit.inventory.ItemStack;
 import java.util.List;
 import java.util.Map;
 import dev.linqfy.bigCasares.items.CustomItemRegistry;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 
 public final class AirdropListener implements Listener {
@@ -64,7 +65,7 @@ public final class AirdropListener implements Listener {
         Player player = event.getPlayer();
         long remainingLockMillis = unlockAtMillis - System.currentTimeMillis();
         if (remainingLockMillis > 0L) {
-            player.sendActionBar("§c🔒 Este Airdrop se desbloquea en §f" + formatDuration(remainingLockMillis));
+            ActionBarSlot.show(player, "§c🔒 Este Airdrop se desbloquea en §f" + formatDuration(remainingLockMillis));
             player.playSound(player.getLocation(), Sound.BLOCK_IRON_DOOR_CLOSE, 0.8f, 0.75f);
             return;
         }
@@ -73,7 +74,7 @@ public final class AirdropListener implements Listener {
         List<ItemStack> rewards = rewardFactory.createAll(loot);
         if (!AirdropInventoryCapacity.canFit(
             InventoryCore.storage(player), rewards, player.getInventory().getMaxStackSize())) {
-            player.sendActionBar("§cLiberá espacio en tu inventario para reclamar este Airdrop.");
+            ActionBarSlot.show(player, "§cLiberá espacio en tu inventario para reclamar este Airdrop.");
             player.playSound(player.getLocation(), Sound.BLOCK_CHEST_CLOSE, 0.8f, 0.8f);
             return;
         }
@@ -104,7 +105,7 @@ public final class AirdropListener implements Listener {
             return;
         }
         event.setCancelled(true);
-        event.getPlayer().sendActionBar("§6✈ Reclamá este Airdrop interactuando con el cofre.");
+        ActionBarSlot.show(event.getPlayer(), "§6✈ Reclamá este Airdrop interactuando con el cofre.");
     }
 
     private static String formatDuration(long remainingMillis) {

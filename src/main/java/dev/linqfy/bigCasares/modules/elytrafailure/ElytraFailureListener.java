@@ -1,5 +1,7 @@
 package dev.linqfy.bigCasares.modules.elytrafailure;
 
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
+
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -28,7 +30,7 @@ final class ElytraFailureListener implements Listener {
         ElytraWing wing = runtime.brokenWing(player.getInventory().getChestplate());
         if (wing != null) {
             event.setCancelled(true);
-            player.sendActionBar(ChatColor.RED + "Tu elytra tiene el ala " + wing.displayName()
+            ActionBarSlot.show(player, ChatColor.RED + "Tu elytra tiene el ala " + wing.displayName()
                 + " rota. Reparala con membrana de phantom.");
         }
     }

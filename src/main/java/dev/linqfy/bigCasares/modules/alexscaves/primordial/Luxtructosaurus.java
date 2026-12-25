@@ -11,6 +11,7 @@ import dev.linqfy.bigCasares.modules.alexscaves.core.worldgen.CaveBiomeId;
 import dev.linqfy.bigCasares.modules.alexscaves.core.worldgen.ModVoronoi;
 import dev.linqfy.bigCasares.modules.alexscaves.primordial.SauropodRules.Anim;
 import dev.linqfy.bigCasares.modules.alexscaves.primordial.SauropodRules.Attack;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -966,7 +967,7 @@ public final class Luxtructosaurus {
                 Component message = Component.text("Unas nuevas figuras toman forma dentro de los monolitos de ámbar...",
                     NamedTextColor.GOLD);
                 for (Player player : entity.getWorld().getPlayers()) {
-                    player.sendActionBar(message);
+                    ActionBarSlot.show(player, message);
                 }
             }
         }

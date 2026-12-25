@@ -5,6 +5,7 @@ import dev.linqfy.bigCasares.modules.model.JavaModelGateway;
 import dev.linqfy.bigCasares.modules.mythicdungeons.boss.MythicBossSupport;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterContext;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterController;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.title.Title;
@@ -383,7 +384,7 @@ final class EnmaController implements BossEncounterController {
         playOnce("attack");
         boss.getWorld().playSound(boss.getLocation(), Sound.ENTITY_EVOKER_PREPARE_ATTACK, SoundCategory.HOSTILE,
             1.6F, 0.6F);
-        target.sendActionBar(LEGACY.deserialize("§c✦ Enma te señala con su shaku: §f¡moveté de costado!"));
+        ActionBarSlot.show(target, LEGACY.deserialize("§c✦ Enma te señala con su shaku: §f¡moveté de costado!"));
     }
 
     private void volleyFire(Warden boss, List<Player> players) {
@@ -903,7 +904,7 @@ final class EnmaController implements BossEncounterController {
     private void actionBar(List<Player> players, String text) {
         Component component = LEGACY.deserialize(text);
         for (Player player : players) {
-            player.sendActionBar(component);
+            ActionBarSlot.show(player, component);
         }
     }
 
@@ -917,6 +918,6 @@ final class EnmaController implements BossEncounterController {
             return;
         }
         feedbackAt.put(player.getUniqueId(), tick);
-        player.sendActionBar(LEGACY.deserialize(text));
+        ActionBarSlot.show(player, LEGACY.deserialize(text));
     }
 }

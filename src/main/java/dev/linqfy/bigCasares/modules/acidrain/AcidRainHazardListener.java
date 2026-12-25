@@ -4,10 +4,12 @@ import org.bukkit.FluidCollisionMode;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.entity.PotionSplashEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
@@ -31,9 +33,20 @@ final class AcidRainHazardListener implements Listener {
         runtime.onConsume(event.getPlayer(), event.getItem());
     }
 
+    /** Tells the acid's own effects from the ones that come from anywhere else. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onEffect(EntityPotionEffectEvent event) {
+        if (event.getEntity() instanceof Player) {
+            runtime.onEffectChanged(event);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGH)
     public void onUseBottle(PlayerInteractEvent event) {
         if (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK) {
+            return;
+        }
+        if (refused(event)) {
             return;
         }
         EquipmentSlot hand = event.getHand();
@@ -54,6 +67,14 @@ final class AcidRainHazardListener implements Listener {
         if (runtime.tryFillFlask(player, held, hand)) {
             event.setCancelled(true);
         }
+    }
+
+    /**
+     * A protection or another plugin cancelled using the item. {@code isCancelled()} cannot tell: it is about the block,
+     * so the game's own click on the air, which has none, always reads as cancelled.
+     */
+    static boolean refused(PlayerInteractEvent event) {
+        return event.useItemInHand() == Event.Result.DENY;
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

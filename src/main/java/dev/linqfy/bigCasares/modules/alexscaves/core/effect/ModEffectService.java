@@ -2,6 +2,7 @@ package dev.linqfy.bigCasares.modules.alexscaves.core.effect;
 
 import dev.linqfy.bigCasares.modules.alexscaves.config.AlexsCavesSettings.EffectSettings;
 import dev.linqfy.bigCasares.modules.alexscaves.core.damage.ModDamageTypes;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
@@ -197,7 +198,7 @@ public final class ModEffectService {
             int seconds = effect.remainingTicks() / 20;
             text.append(" §7").append(seconds / 60).append(':').append(String.format("%02d", seconds % 60));
         }
-        player.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(text.toString()));
+        ActionBarSlot.show(player, LegacyComponentSerializer.legacySection().deserialize(text.toString()));
     }
 
     public void save(Player player) {

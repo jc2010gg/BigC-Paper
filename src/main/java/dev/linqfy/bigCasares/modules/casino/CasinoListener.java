@@ -6,6 +6,7 @@ import dev.linqfy.bigCasares.modules.auth.AuthReadyEvent;
 import dev.linqfy.bigCasares.modules.casino.bar.DrinkType;
 import dev.linqfy.bigCasares.modules.casino.pit.FightPit;
 import dev.linqfy.bigCasares.modules.casino.world.CasinoMenu;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -206,7 +207,7 @@ final class CasinoListener implements Listener {
     void onDrop(PlayerDropItemEvent event) {
         if (runtime.drinkEffects().tripping(event.getPlayer().getUniqueId())) {
             event.setCancelled(true);
-            event.getPlayer().sendActionBar(Component.text("No encontrás tus cosas para tirarlas..."));
+            ActionBarSlot.show(event.getPlayer(), Component.text("No encontrás tus cosas para tirarlas..."));
         }
     }
 
@@ -224,7 +225,7 @@ final class CasinoListener implements Listener {
             && event.getView().getTopInventory().getType() != InventoryType.CRAFTING) {
             // Hidden items must not leave the player's inventory while their models are swapped.
             event.setCancelled(true);
-            player.sendActionBar(Component.text("Estás muy duro para ordenar nada."));
+            ActionBarSlot.show(player, Component.text("Estás muy duro para ordenar nada."));
         }
     }
 

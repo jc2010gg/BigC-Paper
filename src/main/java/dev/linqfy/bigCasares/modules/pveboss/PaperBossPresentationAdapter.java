@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.pveboss;
 
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -64,7 +65,7 @@ public final class PaperBossPresentationAdapter implements BossPresentationGatew
     public void showAbilityCast(BossAudience audience, BossAbilityCastView ability) {
         String seconds = String.format(Locale.ROOT, "%.1f", ability.remaining().toMillis() / 1000.0);
         Component message = Component.text("⚠ " + ability.displayName() + " en " + seconds + "s");
-        forEachOnline(audience, player -> player.sendActionBar(message));
+        forEachOnline(audience, player -> ActionBarSlot.show(player, message));
     }
 
     @Override
@@ -108,7 +109,7 @@ public final class PaperBossPresentationAdapter implements BossPresentationGatew
             case CHAT -> player.sendMessage(message);
             case TITLE -> TitleSlot.show(player, Title.title(message, Component.empty()));
             case SUBTITLE -> TitleSlot.show(player, Title.title(Component.empty(), message));
-            case ACTION_BAR, FLOATING_TEXT -> player.sendActionBar(message);
+            case ACTION_BAR, FLOATING_TEXT -> ActionBarSlot.show(player, message);
         }
     }
 

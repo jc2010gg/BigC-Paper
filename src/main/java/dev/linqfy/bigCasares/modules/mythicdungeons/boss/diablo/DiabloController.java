@@ -6,6 +6,7 @@ import dev.linqfy.bigCasares.modules.mythicdungeons.boss.BedrockStandIns;
 import dev.linqfy.bigCasares.modules.mythicdungeons.boss.MythicBossSupport;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterContext;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterController;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.title.Title;
@@ -221,7 +222,7 @@ final class DiabloController implements BossEncounterController {
             Long last = hints.get(attacker.getUniqueId());
             if (last == null || tick - last >= HINT_COOLDOWN_TICKS) {
                 hints.put(attacker.getUniqueId(), tick);
-                attacker.sendActionBar(LEGACY.deserialize("§7Diablo ni lo siente... §e¡esperá a que quede aturdido!"));
+                ActionBarSlot.show(attacker, LEGACY.deserialize("§7Diablo ni lo siente... §e¡esperá a que quede aturdido!"));
             }
         }
         return 0.0;
@@ -300,7 +301,7 @@ final class DiabloController implements BossEncounterController {
             nextThrowTick = tick + THROW_SPACING_TICKS;
             context.animate("throw");
             boss.getWorld().playSound(boss.getLocation(), Sound.ENTITY_WANDERING_TRADER_DRINK_POTION, 1.4f, 0.6f);
-            player.sendActionBar(LEGACY.deserialize("§5Diablo destapa una botella... §7y te mira."));
+            ActionBarSlot.show(player, LEGACY.deserialize("§5Diablo destapa una botella... §7y te mira."));
             return;
         }
     }
@@ -478,7 +479,7 @@ final class DiabloController implements BossEncounterController {
             0.05);
         // el titulo del cambio de fase lo pone el runtime con dialogue.phase-2; aca va el detalle en la barra
         for (Player player : players) {
-            player.sendActionBar(LEGACY.deserialize("§4¡Diablo se enfurece! §7La oscuridad se va..."));
+            ActionBarSlot.show(player, LEGACY.deserialize("§4¡Diablo se enfurece! §7La oscuridad se va..."));
         }
         cycle.start(tick);
     }
@@ -514,7 +515,7 @@ final class DiabloController implements BossEncounterController {
                 }
                 if (tick % 10 == 0) {
                     String seconds = String.format(Locale.ROOT, "%.0f", cycle.stunTicksLeft(tick) / 20.0);
-                    players.forEach(player -> player.sendActionBar(
+                    players.forEach(player -> ActionBarSlot.show(player,
                         LEGACY.deserialize("§e¡Aturdido! §f" + seconds + "s §7para pegarle")));
                 }
             }
@@ -643,7 +644,7 @@ final class DiabloController implements BossEncounterController {
         context.models().stopAnimation(context.model(), "stunned");
         context.animate("idle");
         boss.getWorld().playSound(boss.getLocation(), Sound.ENTITY_PIGLIN_BRUTE_ANGRY, 1.6f, 0.5f);
-        players.forEach(player -> player.sendActionBar(LEGACY.deserialize("§cDiablo se recupera...")));
+        players.forEach(player -> ActionBarSlot.show(player, LEGACY.deserialize("§cDiablo se recupera...")));
     }
 
     private void showPrompt(Player player, DiabloQte qte) {
@@ -662,7 +663,7 @@ final class DiabloController implements BossEncounterController {
             bar.append(index == qte.count() ? "§8" : "").append('■');
         }
         String seconds = String.format(Locale.ROOT, "%.1f", qte.ticksLeft(tick) / 20.0);
-        player.sendActionBar(LEGACY.deserialize(bar + " §f" + seconds + "s §8| §e" + qte.cleared() + "/"
+        ActionBarSlot.show(player, LEGACY.deserialize(bar + " §f" + seconds + "s §8| §e" + qte.cleared() + "/"
             + qte.settings().rounds() + " §7" + qte.prompt().keyName()));
     }
 

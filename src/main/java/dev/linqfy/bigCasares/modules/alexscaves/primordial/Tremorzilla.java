@@ -14,6 +14,7 @@ import dev.linqfy.bigCasares.modules.alexscaves.core.worldgen.CaveBiomeId;
 import dev.linqfy.bigCasares.modules.alexscaves.primordial.TremorzillaRules.Anim;
 import dev.linqfy.bigCasares.modules.alexscaves.toxic.NuclearExplosion;
 import dev.linqfy.bigCasares.modules.alexscaves.toxic.NukeMath;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.util.TriState;
 import org.bukkit.Bukkit;
@@ -1335,7 +1336,7 @@ public final class Tremorzilla {
                 PrimordialTaming.markTamed(context.plugin(), entity, fed, false);
                 PrimordialTaming.countTameForMissions(context.plugin(), player);
                 data.set(COMMAND, PersistentDataType.INTEGER, 0);
-                player.sendActionBar(LegacyComponentSerializer.legacySection().deserialize("§a¡Domaste al Tremorzilla!"));
+                ActionBarSlot.show(player, LegacyComponentSerializer.legacySection().deserialize("§a¡Domaste al Tremorzilla!"));
             } else {
                 entity.getWorld().spawnParticle(Particle.SMOKE, entity.getLocation().add(0, entity.getHeight(), 0), 7, 0.6, 0.6,
                     0.6, 0.02);
@@ -1576,7 +1577,7 @@ public final class Tremorzilla {
                 entity.setTarget(null);
                 entity.getPathfinder().stopPathfinding();
                 String[] names = {"§eEl Tremorzilla deambula", "§eEl Tremorzilla se queda quieto", "§eEl Tremorzilla te sigue"};
-                player.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(names[command]));
+                ActionBarSlot.show(player, LegacyComponentSerializer.legacySection().deserialize(names[command]));
             } else if (!baby && entity.getPassengers().isEmpty() && !item.equals("ac_waste_drum")) {
                 entity.addPassenger(player);
             }

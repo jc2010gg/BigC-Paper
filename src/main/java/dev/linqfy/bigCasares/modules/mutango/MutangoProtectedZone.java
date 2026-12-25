@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.mutango;
 
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.title.Title;
@@ -75,7 +76,7 @@ final class MutangoProtectedZone {
             int left = entry.getValue() - now;
             if (now % 5 == 0 && !contains(player)) {
                 it.remove();
-                player.sendActionBar(LegacyComponentSerializer.legacySection().deserialize("§aSaliste a tiempo"));
+                ActionBarSlot.show(player, LegacyComponentSerializer.legacySection().deserialize("§aSaliste a tiempo"));
                 player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 1.4f);
                 continue;
             }
@@ -108,7 +109,7 @@ final class MutangoProtectedZone {
         TitleSlot.show(player, Title.title(legacy.deserialize("§c§l" + seconds),
             legacy.deserialize("§eSalí de la zona protegida"),
             Title.Times.times(Duration.ZERO, Duration.ofMillis(1100), Duration.ofMillis(100))));
-        player.sendActionBar(legacy.deserialize("§cTenés §l" + seconds + "§c segundos para salir de la zona protegida"));
+        ActionBarSlot.show(player, legacy.deserialize("§cTenés §l" + seconds + "§c segundos para salir de la zona protegida"));
         player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1.2f, 0.6f);
     }
 

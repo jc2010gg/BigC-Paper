@@ -9,6 +9,7 @@ import dev.linqfy.bigCasares.modules.casino.world.CasinoText;
 import dev.linqfy.bigCasares.modules.casino.world.DisplayKit;
 import dev.linqfy.bigCasares.modules.casino.world.EntityGroup;
 import dev.linqfy.bigCasares.modules.casino.world.Frame;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -368,7 +369,7 @@ public abstract class CardTable extends Attraction {
             // The label floats over the player's own head, so they get it in the action bar instead.
             int newline = text.indexOf('\n');
             String own = newline < 0 ? text : text.substring(newline + 1).replace('\n', ' ');
-            player.sendActionBar(CasinoText.legacy(own));
+            ActionBarSlot.show(player, CasinoText.legacy(own));
         }
     }
 

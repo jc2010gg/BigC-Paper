@@ -1,5 +1,7 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
+
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
@@ -281,7 +283,7 @@ final class PitStructure implements Listener {
         }
         if (PortalListener.dimension() == null) {
             quiet.put(player.getUniqueId(), now + NOTICE_COOLDOWN_TICKS);
-            player.sendActionBar(Component.text("El fondo todavía no responde (reiniciá el servidor)."));
+            ActionBarSlot.show(player, Component.text("El fondo todavía no responde (reiniciá el servidor)."));
             return;
         }
         quiet.put(player.getUniqueId(), now + TRAVEL_COOLDOWN_TICKS);

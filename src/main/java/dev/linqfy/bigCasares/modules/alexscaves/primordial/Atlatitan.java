@@ -47,6 +47,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.Vector;
 
 import dev.linqfy.bigCasares.modules.alexscaves.core.mob.ModMobService;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 
 import java.util.List;
 import java.util.Map;
@@ -304,7 +305,7 @@ public final class Atlatitan {
                 int filled = Math.round(meter * 10);
                 String bar = "§6Pisotón §e" + "▮".repeat(filled) + "§8" + "▯".repeat(10 - filled)
                     + (filled >= 10 ? " §a(salta)" : "");
-                rider.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(bar));
+                ActionBarSlot.show(rider, LegacyComponentSerializer.legacySection().deserialize(bar));
             }
             Vector velocity = entity.getVelocity();
             if (anim == Anim.STOMP) {

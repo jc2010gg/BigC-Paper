@@ -1,5 +1,7 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
+
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -111,7 +113,7 @@ final class KeyDoors implements Runnable {
                     viewer.spawnParticle(Particle.DUST, center, 14, 0.4, 0.9, 0.4, 0, BLACK);
                 }
                 if (second) {
-                    viewer.sendActionBar(text(portal.ticksLeft / 20));
+                    ActionBarSlot.show(viewer, text(portal.ticksLeft / 20));
                 }
             }
             if (portal.ticksLeft % 20 == 0) {

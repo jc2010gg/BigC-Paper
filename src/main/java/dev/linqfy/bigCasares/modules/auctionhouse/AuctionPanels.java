@@ -6,6 +6,7 @@ import dev.linqfy.bigCasares.modules.tideframe.Panel;
 import dev.linqfy.bigCasares.modules.tideframe.PixelFont;
 import dev.linqfy.bigCasares.modules.tideframe.PixelImage;
 import dev.linqfy.bigCasares.modules.tideframe.ScreenArt;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
@@ -151,11 +152,11 @@ final class AuctionPanels {
             slot(panel, i, listing.item(), listing.price(), own ? ScreenArt.GRAY : ScreenArt.GOLD, lines, colours, right -> {
                 if (right || !current(player, panel)) return;
                 if (own) {
-                    player.sendActionBar(Component.text("Es tu publicación: retirala en Mis publicaciones.", NamedTextColor.GRAY));
+                    ActionBarSlot.show(player, Component.text("Es tu publicación: retirala en Mis publicaciones.", NamedTextColor.GRAY));
                     return;
                 }
                 if (AuctionPanelPage.resolve(service(), listing).isEmpty()) {
-                    player.sendActionBar(Component.text("Esa publicación ya no está disponible.", NamedTextColor.RED));
+                    ActionBarSlot.show(player, Component.text("Esa publicación ya no está disponible.", NamedTextColor.RED));
                     navigateBrowse(player, panel, view);
                     return;
                 }
@@ -242,13 +243,13 @@ final class AuctionPanels {
     private void buy(Player player, Panel panel, AuctionListing<ItemStack> listing, Browse back) {
         if (!current(player, panel)) return;
         if (AuctionPanelPage.resolve(service(), listing).isEmpty()) {
-            player.sendActionBar(Component.text("Esa publicación ya no está disponible.", NamedTextColor.RED));
+            ActionBarSlot.show(player, Component.text("Esa publicación ya no está disponible.", NamedTextColor.RED));
             navigateBrowse(player, panel, back);
             return;
         }
         AuctionHouseService.BuyStatus status = controller.buy(player, listing.id());
         navigateBrowse(player, panel, back);
-        player.sendActionBar(switch (status) {
+        ActionBarSlot.show(player, switch (status) {
             case BLOCKED -> Component.text("No se puede realizar esta compra ahora.", NamedTextColor.RED);
             case BOUGHT -> Component.text("Compraste " + name(listing.item()) + ".", NamedTextColor.GREEN);
             case INSUFFICIENT_FUNDS -> Component.text("No te alcanza el saldo.", NamedTextColor.RED);
@@ -307,7 +308,7 @@ final class AuctionPanels {
     private void publish(Player player, Panel panel) {
         ItemStack hand = player.getInventory().getItemInMainHand();
         if (hand.isEmpty()) {
-            player.sendActionBar(Component.text("Tené en la mano el ítem que querés publicar.", NamedTextColor.RED));
+            ActionBarSlot.show(player, Component.text("Tené en la mano el ítem que querés publicar.", NamedTextColor.RED));
             return;
         }
         ItemStack shown = hand.clone();
@@ -316,7 +317,7 @@ final class AuctionPanels {
         var submit = DialogAction.customClick((response, audience) -> {
             if (audience != player || !current(player, panel)) return;
             if (!player.getInventory().getItemInMainHand().equals(shown)) {
-                player.sendActionBar(Component.text("Cambió el ítem de tu mano; volvé a intentarlo.", NamedTextColor.RED));
+                ActionBarSlot.show(player, Component.text("Cambió el ítem de tu mano; volvé a intentarlo.", NamedTextColor.RED));
                 return;
             }
             String raw = response.getText("price");
@@ -324,7 +325,7 @@ final class AuctionPanels {
             try {
                 price = AuctionFormat.typedPrice(raw);
             } catch (NumberFormatException | ArithmeticException invalid) {
-                player.sendActionBar(Component.text("Precio inválido. Escribí un número entero, por ejemplo 1500 o 2k.",
+                ActionBarSlot.show(player, Component.text("Precio inválido. Escribí un número entero, por ejemplo 1500 o 2k.",
                     NamedTextColor.RED));
                 return;
             }
@@ -411,12 +412,12 @@ final class AuctionPanels {
         tab(panel, ScreenArt.NAV_X, "emerald", "Tienda", () -> {
             if (!current(player, panel)) return;
             if (!player.hasPermission("bigcasares.shop.open")) {
-                player.sendActionBar(Component.text("No tenés permiso para abrir la tienda.", NamedTextColor.RED));
+                ActionBarSlot.show(player, Component.text("No tenés permiso para abrir la tienda.", NamedTextColor.RED));
                 return;
             }
             var shop = plugin.getShopModule();
             if (shop != null && shop.isEnabled()) shop.openMainMenu(player);
-            else player.sendActionBar(Component.text("La tienda no está disponible.", NamedTextColor.GRAY));
+            else ActionBarSlot.show(player, Component.text("La tienda no está disponible.", NamedTextColor.GRAY));
         });
         return panel;
     }

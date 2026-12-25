@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
@@ -626,7 +627,7 @@ final class DreamEntities implements Runnable {
             int vhsAt = nextVhs.computeIfAbsent(id, k -> tick + 20 * r.nextInt(10, 25));
             if (tick >= vhsAt) {
                 nextVhs.put(id, tick + 20 * r.nextInt(20, 50));
-                p.sendActionBar(Component.text("[ PLAY ]", TextColor.color(0xFFFFFF)));
+                ActionBarSlot.show(p, Component.text("[ PLAY ]", TextColor.color(0xFFFFFF)));
                 p.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 14, 0,
                         false, false, false));
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.4f, 0.5f);

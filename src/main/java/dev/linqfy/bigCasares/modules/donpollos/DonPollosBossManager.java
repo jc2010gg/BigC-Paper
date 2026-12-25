@@ -5,6 +5,7 @@ import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import dev.linqfy.bigCasares.modules.toffy.ToffyBossGear;
 import dev.linqfy.bigCasares.modules.toffy.ToffyGearTracker;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
@@ -93,9 +94,9 @@ final class DonPollosBossManager implements Listener {
         this.gearKey = new NamespacedKey(plugin, DonPollosBossDefeat.GEAR_KEY);
         this.minions = new DonPollosBossMinions(plugin, binder, settings);
         this.terrain = new DonPollosBossTerrain(bosses, protection, player -> {
-            player.sendActionBar(LEGACY.deserialize("§cNo hay escape del cubo hasta ganar las Batallas del Cubo"));
+            ActionBarSlot.show(player, LEGACY.deserialize("§cNo hay escape del cubo hasta ganar las Batallas del Cubo"));
             player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.6f, 0.8f);
-        }, player -> player.sendActionBar(
+        }, player -> ActionBarSlot.show(player,
             LEGACY.deserialize("§cNo podes poner ni romper bloques en el cubo hasta ganar las Batallas del Cubo")));
         this.pitExit = new DonPollosPitExit(bosses, new NamespacedKey(plugin, "pozo_salida"),
             task -> Bukkit.getScheduler().runTask(plugin, task), Bukkit::getWorld, System::currentTimeMillis);

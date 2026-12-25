@@ -1,5 +1,7 @@
 package dev.linqfy.bigCasares.modules.trimabilities;
 
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
+
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
 import org.bukkit.ChatColor;
@@ -56,7 +58,7 @@ final class TrimAbilityRuntime {
         if (previous != current) {
             if (previous != null) {
                 remove(player, previous);
-                player.sendActionBar(ChatColor.GRAY + "Aleación " + previous.displayName() + " desactivada.");
+                ActionBarSlot.show(player, ChatColor.GRAY + "Aleación " + previous.displayName() + " desactivada.");
             }
             if (current == null) {
                 active.remove(player.getUniqueId());

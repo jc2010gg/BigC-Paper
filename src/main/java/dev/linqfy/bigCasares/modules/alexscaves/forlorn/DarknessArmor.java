@@ -3,6 +3,7 @@ package dev.linqfy.bigCasares.modules.alexscaves.forlorn;
 import dev.linqfy.bigCasares.modules.alexscaves.core.effect.DarknessIncarnate;
 import dev.linqfy.bigCasares.modules.alexscaves.core.effect.ModEffectType;
 import dev.linqfy.bigCasares.modules.alexscaves.core.mob.ModMobService;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.GameMode;
@@ -94,7 +95,7 @@ public final class DarknessArmor implements Listener, Runnable {
         meta.getPersistentDataContainer().set(greetedKey, PersistentDataType.BYTE, (byte) 1);
         cloak.setItemMeta(meta);
         player.getInventory().setChestplate(cloak);
-        player.sendActionBar(Component.text("Usá la habilidad especial (cambiar de mano, F) con la capa cargada para convertirte en Oscuridad encarnada",
+        ActionBarSlot.show(player, Component.text("Usá la habilidad especial (cambiar de mano, F) con la capa cargada para convertirte en Oscuridad encarnada",
             NamedTextColor.GRAY));
     }
 
@@ -105,10 +106,10 @@ public final class DarknessArmor implements Listener, Runnable {
             return;
         }
         if (after >= ForlornItemRules.CLOAK_CHARGE_TICKS) {
-            player.sendActionBar(Component.text("Capa de oscuridad cargada: cambiá de mano (F) para usarla", NamedTextColor.DARK_PURPLE));
+            ActionBarSlot.show(player, Component.text("Capa de oscuridad cargada: cambiá de mano (F) para usarla", NamedTextColor.DARK_PURPLE));
         } else {
             int percent = (int) (ForlornItemRules.meterProgress(after) * 100);
-            player.sendActionBar(Component.text("Capa de oscuridad: " + percent + "%", NamedTextColor.DARK_GRAY));
+            ActionBarSlot.show(player, Component.text("Capa de oscuridad: " + percent + "%", NamedTextColor.DARK_GRAY));
         }
     }
 
@@ -127,7 +128,7 @@ public final class DarknessArmor implements Listener, Runnable {
             mobs.effects().apply(player, ModEffectType.DARKNESS_INCARNATE, 0, ForlornItemRules.CLOAK_FLIGHT_TICKS);
         } else if (hooded(player) && !mobs.effects().has(player, ModEffectType.DARKNESS_INCARNATE)) {
             // In the light the key keeps its normal job (swapping hands); only the mod's warning is shown.
-            player.sendActionBar(Component.text("No podés usar esta habilidad con luz...", NamedTextColor.RED));
+            ActionBarSlot.show(player, Component.text("No podés usar esta habilidad con luz...", NamedTextColor.RED));
         }
     }
 }

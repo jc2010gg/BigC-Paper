@@ -7,6 +7,7 @@ import dev.linqfy.bigCasares.modules.alexscaves.core.mob.ModMobService;
 import dev.linqfy.bigCasares.modules.alexscaves.core.mob.ModMobType;
 import dev.linqfy.bigCasares.modules.missions.MissionModule;
 import dev.linqfy.bigCasares.modules.missions.MissionType;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.GameMode;
 import org.bukkit.Input;
@@ -113,7 +114,7 @@ public final class PrimordialTaming implements Listener, Runnable, AutoCloseable
         entity.getPersistentDataContainer().remove(feederKey);
         markTamed(mobs.plugin(), entity, player.getUniqueId(), sit);
         countTameForMissions(mobs.plugin(), player);
-        player.sendActionBar(LegacyComponentSerializer.legacySection().deserialize("§a¡Domaste al dinosaurio!"));
+        ActionBarSlot.show(player, LegacyComponentSerializer.legacySection().deserialize("§a¡Domaste al dinosaurio!"));
     }
 
     /** A dinosaur a player tamed by hand counts for the missions; hatched babies do not go through here. */
@@ -176,7 +177,7 @@ public final class PrimordialTaming implements Listener, Runnable, AutoCloseable
                     mob.setAware(!sit);
                     mob.setTarget(null);
                 }
-                player.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(sit ? "§eQuieto" : "§eTe sigue"));
+                ActionBarSlot.show(player, LegacyComponentSerializer.legacySection().deserialize(sit ? "§eQuieto" : "§eTe sigue"));
             } else if (TamingRules.rideable(type.get()) && held.getType().isAir() && entity.getPassengers().isEmpty()
                 && !entity.getPersistentDataContainer().has(babyKey, PersistentDataType.LONG)) {
                 event.setCancelled(true);
@@ -232,7 +233,7 @@ public final class PrimordialTaming implements Listener, Runnable, AutoCloseable
             mob.setTarget(null);
         }
         entity.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, entity.getLocation().add(0, entity.getHeight(), 0), 5, 0.4, 0.4, 0.4);
-        player.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(
+        ActionBarSlot.show(player, LegacyComponentSerializer.legacySection().deserialize(
             "§eTurrones: " + eaten + "/" + TamingRules.TURRONES_TO_TAME));
     }
 

@@ -62,6 +62,14 @@ final class AcidRainMobController {
     private java.util.function.Consumer<Location> meltListener = location -> { };
     /** Where a mob leaves acid on the ground: the spider's trail and death, a skeleton's glob. */
     private java.util.function.Consumer<Location> puddleListener = location -> { };
+    /** Whether the acid can hurt an entity, and how it poisons it; set by the runtime to the hazards' own rules. */
+    private java.util.function.Predicate<Entity> canHurt = entity -> true;
+    private java.util.function.BiConsumer<LivingEntity, PotionEffect> afflict = LivingEntity::addPotionEffect;
+
+    void acid(java.util.function.Predicate<Entity> canHurt, java.util.function.BiConsumer<LivingEntity, PotionEffect> afflict) {
+        this.canHurt = canHurt;
+        this.afflict = afflict;
+    }
     /** Ticks between two puddles of a hunting acid spider's trail. */
     static final long TRAIL_TICKS = 70L;
     private long now;
@@ -280,12 +288,12 @@ final class AcidRainMobController {
         play(at, "BLOCK_LAVA_EXTINGUISH", 0.5f, 1.6f);
         // The glob splashes into a puddle where it lands.
         puddleListener.accept(at.clone());
-        if (hit instanceof LivingEntity living && !isAcidMob(living)) {
+        if (hit instanceof LivingEntity living && !isAcidMob(living) && canHurt.test(living)) {
             AcidRainSpitSettings spit = settings.get().tuning().spit();
             Entity shooter = projectile.getShooter() instanceof Entity entity ? entity : null;
             living.damage(spit.damage(), shooter);
             if (spit.poisonTicks() > 0) {
-                living.addPotionEffect(new PotionEffect(PotionEffectType.POISON, spit.poisonTicks(), 0, false, true, true));
+                afflict.accept(living, new PotionEffect(PotionEffectType.POISON, spit.poisonTicks(), 0, false, true, true));
             }
         }
         projectile.remove();

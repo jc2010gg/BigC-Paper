@@ -1,5 +1,7 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
+
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -172,7 +174,7 @@ final class TrainDirector implements Runnable {
             });
             CaiChetRuntime.logger().info("[CaiChet] Tren: sale a buscar a " + player.getName() + " desde ("
                     + (int) sx + ", " + (int) sz + ")");
-            player.sendActionBar(Component.text("¡El tren va por vos!", NamedTextColor.DARK_RED));
+            ActionBarSlot.show(player, Component.text("¡El tren va por vos!", NamedTextColor.DARK_RED));
             player.playSound(at, Sound.ENTITY_ENDER_DRAGON_GROWL, 1f, 0.5f);
             return;
         }

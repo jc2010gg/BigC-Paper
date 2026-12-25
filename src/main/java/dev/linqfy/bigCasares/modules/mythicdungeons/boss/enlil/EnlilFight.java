@@ -4,6 +4,7 @@ import dev.linqfy.bigCasares.platform.TitleSlot;
 import dev.linqfy.bigCasares.modules.mythicdungeons.boss.MythicBossSupport;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterContext;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterController;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Color;
@@ -122,7 +123,7 @@ final class EnlilFight implements BossEncounterController {
         }
         task = support.scheduler().repeating("enlil-" + bossId, 1L, 1L, this::loop);
         for (Player player : fighters()) {
-            player.sendActionBar(LEGACY.deserialize(
+            ActionBarSlot.show(player, LEGACY.deserialize(
                 "§bEl viento desvía las flechas. §7Esperá a que Enlil baje a tierra y pegale de cerca."));
         }
     }
@@ -606,7 +607,7 @@ final class EnlilFight implements BossEncounterController {
 
     private void actionBar(List<Player> players, String text) {
         for (Player player : players) {
-            player.sendActionBar(LEGACY.deserialize(text));
+            ActionBarSlot.show(player, LEGACY.deserialize(text));
         }
     }
 
@@ -614,7 +615,7 @@ final class EnlilFight implements BossEncounterController {
         Long last = hints.get(player.getUniqueId());
         if (last == null || tick - last >= HINT_COOLDOWN_TICKS) {
             hints.put(player.getUniqueId(), tick);
-            player.sendActionBar(LEGACY.deserialize(text));
+            ActionBarSlot.show(player, LEGACY.deserialize(text));
         }
     }
 

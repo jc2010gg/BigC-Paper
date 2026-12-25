@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.modules.quadrants;
 
 import dev.linqfy.bigCasares.combat.HarmProbeEvent;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import org.bukkit.Location;
 import org.bukkit.entity.AreaEffectCloud;
 import org.bukkit.entity.Entity;
@@ -61,7 +62,7 @@ final class QuadrantListener implements Listener {
             runtime.isOptedIn(attacker), runtime.isOptedIn(victim));
         if (!allowed) {
             event.setCancelled(true);
-            attacker.sendActionBar("§aPvP no permitido: zona protegida o falta consentimiento mutuo.");
+            ActionBarSlot.show(attacker, "§aPvP no permitido: zona protegida o falta consentimiento mutuo.");
         }
     }
 
@@ -206,7 +207,7 @@ final class QuadrantListener implements Listener {
     }
 
     private void warn(Player player) {
-        player.sendActionBar("§c⚔ En combate: no podés entrar a la zona Chill por "
+        ActionBarSlot.show(player, "§c⚔ En combate: no podés entrar a la zona Chill por "
             + runtime.combat().remainingSeconds(player.getUniqueId()) + "s.");
     }
 

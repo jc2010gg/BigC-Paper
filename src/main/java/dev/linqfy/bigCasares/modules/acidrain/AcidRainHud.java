@@ -2,6 +2,7 @@ package dev.linqfy.bigCasares.modules.acidrain;
 
 import dev.linqfy.bigCasares.modules.tideframe.HudGlyphs;
 import dev.linqfy.bigCasares.modules.tideframe.ScreenOverlays;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
@@ -37,12 +38,60 @@ final class AcidRainHud {
 
     private final AcidRainContaminationMeter meter = new AcidRainContaminationMeter();
     private final Random random = new Random();
+    private final AcidRainDrawings drawings;
+    private final Bar bar;
+    private final java.util.function.Consumer<Player> sizzle;
     private final Set<UUID> overlaid = new HashSet<>();
+    /** The drawing each player last got, so the same one is not sent again. */
+    private final Map<UUID, ScreenOverlays.Drawing> lastDrawn = new HashMap<>();
     private final Map<UUID, Long> burnedUntil = new HashMap<>();
     private final Set<UUID> warnedByTitle = new HashSet<>();
     private ScreenOverlays overlays;
     private java.util.function.Predicate<UUID> umbrella = id -> false;
     private long ticks;
+
+    /** The action bar line: it yields to other modules' notices and is taken away with the storm. */
+    interface Bar {
+        void show(Player player, Component line);
+
+        void clear(Player player);
+
+        void forget(UUID playerId);
+    }
+
+    /** The shared bar ({@link ActionBarSlot}). */
+    private static final class SharedBar implements Bar {
+        private final Map<UUID, Long> tokens = new HashMap<>();
+
+        @Override
+        public void show(Player player, Component line) {
+            long token = ActionBarSlot.showPassive(player, line);
+            if (token < 0) tokens.remove(player.getUniqueId()); else tokens.put(player.getUniqueId(), token);
+        }
+
+        @Override
+        public void clear(Player player) {
+            Long token = tokens.remove(player.getUniqueId());
+            if (token != null) ActionBarSlot.clearPassive(player, token);
+        }
+
+        @Override
+        public void forget(UUID playerId) {
+            tokens.remove(playerId);
+            ActionBarSlot.forget(playerId);
+        }
+    }
+
+    AcidRainHud() {
+        this(new SharedBar(), new AcidRainDrawings(), null);
+    }
+
+    /** @param sizzle what a burn looks and sounds like in the world; null for the real one */
+    AcidRainHud(Bar bar, AcidRainDrawings drawings, java.util.function.Consumer<Player> sizzle) {
+        this.bar = bar;
+        this.drawings = drawings;
+        this.sizzle = sizzle == null ? this::sizzle : sizzle;
+    }
 
     /** Tells which players an umbrella keeps dry (the line then says so instead of "A salvo"). */
     void umbrella(java.util.function.Predicate<UUID> umbrella) {
@@ -57,9 +106,13 @@ final class AcidRainHud {
         return meter;
     }
 
-    /** Every 10 ticks. {@code affected} tells whether a player's world has the storm. */
+    /**
+     * Every 10 ticks. {@code affected} tells whether a player's world has the storm. The acid each player carries follows
+     * the rain whatever the settings; {@code shown} ({@code screen-hud.enabled}) only decides whether they see it.
+     */
     void tick(Collection<? extends Player> players, AcidRainSnapshot storm, AcidRainSettings settings,
-              Function<Player, AcidRainExposureSnapshot> exposure, java.util.function.Predicate<Player> affected) {
+              Function<Player, AcidRainExposureSnapshot> exposure, java.util.function.Predicate<Player> affected,
+              boolean shown) {
         ticks += 10;
         boolean second = ticks % 20 == 0;
         int frame = (int) (ticks / 20);
@@ -68,16 +121,22 @@ final class AcidRainHud {
             if (storm.state() == AcidRainState.INACTIVE || !affected.test(player)) {
                 meter.sheltered(id.toString(), 0.5);
                 takeOverlay(player);
+                bar.clear(player);
                 warnedByTitle.remove(id);
                 continue;
             }
             AcidRainExposureSnapshot state = exposure.apply(player);
             boolean wet = storm.state() == AcidRainState.ACTIVE && state.exposed() && !state.bypass();
             if (wet) meter.exposed(id.toString(), storm.level(), 0.5); else meter.sheltered(id.toString(), 0.5);
+            if (!shown) {
+                takeOverlay(player);
+                bar.clear(player);
+                continue;
+            }
             boolean burned = burnedUntil.getOrDefault(id, 0L) > ticks;
             if (second || burned) overlay(player, storm, wet, burned, frame);
             if (second) {
-                player.sendActionBar(line(player, storm, settings, state, wet));
+                bar.show(player, line(player, storm, settings, state, wet));
                 if (wet && settings.feedback().particles().enabled()) rain(player, storm.level());
             }
         }
@@ -87,7 +146,7 @@ final class AcidRainHud {
         boolean drawn = overlays != null && overlays.drawable(player);
         if (storm.state() == AcidRainState.WARNING) {
             if (drawn) {
-                if (overlays.show(player, AcidRainScreens.warning(storm.remainingSeconds(), storm.totalSeconds(), frame))) overlaid.add(player.getUniqueId());
+                draw(player, drawings.warning(storm.remainingSeconds(), storm.totalSeconds(), frame));
             } else if (!warnedByTitle.contains(player.getUniqueId()) && !TitleSlot.held(player)) {
                 // Without the pack: one plain title when the warning starts, once no other notice is on screen.
                 warnedByTitle.add(player.getUniqueId());
@@ -98,26 +157,45 @@ final class AcidRainHud {
             return;
         }
         if (wet && drawn) {
-            if (overlays.show(player, AcidRainScreens.exposed(storm.level(), frame, burned))) overlaid.add(player.getUniqueId());
+            draw(player, drawings.exposed(storm.level(), frame, burned));
             return;
         }
         takeOverlay(player);
     }
 
+    private void draw(Player player, ScreenOverlays.Drawing drawing) {
+        UUID id = player.getUniqueId();
+        // Each drawing outlasts its second, so the frame already on screen is not sent twice.
+        if (drawing == lastDrawn.get(id) && overlays.showing(player)) return;
+        if (overlays.show(player, drawing)) {
+            overlaid.add(id);
+            lastDrawn.put(id, drawing);
+        } else {
+            lastDrawn.remove(id);
+        }
+    }
+
     private void takeOverlay(Player player) {
+        lastDrawn.remove(player.getUniqueId());
         if (overlaid.remove(player.getUniqueId()) && overlays != null) overlays.clear(player);
     }
 
     /** The rain burned the player: flash the edges red, sizzle and smoke, and say what it cost. */
     void burned(Player player, double damage, AcidRainSnapshot storm, AcidRainSettings settings,
-                AcidRainExposureSnapshot state) {
-        burnedUntil.put(player.getUniqueId(), ticks + 20);
-        overlay(player, storm, true, true, (int) (ticks / 20));
+                AcidRainExposureSnapshot state, boolean shown) {
+        if (shown) {
+            burnedUntil.put(player.getUniqueId(), ticks + 20);
+            overlay(player, storm, true, true, (int) (ticks / 20));
+            bar.show(player, line(player, storm, settings, state, true));
+        }
+        sizzle.accept(player);
+    }
+
+    private void sizzle(Player player) {
         player.playSound(player.getLocation(), Sound.BLOCK_FIRE_EXTINGUISH, 0.45f, 1.6f + random.nextFloat() * 0.3f);
         Location chest = player.getLocation().add(0, 1.2, 0);
         player.getWorld().spawnParticle(Particle.DUST, chest, 8, 0.3, 0.4, 0.3, 0, ACID_DUST);
         player.getWorld().spawnParticle(Particle.SMOKE, chest, 4, 0.25, 0.3, 0.25, 0.01);
-        player.sendActionBar(line(player, storm, settings, state, true));
     }
 
     /** Water, milk or an antacid: the meter empties. */
@@ -127,16 +205,24 @@ final class AcidRainHud {
 
     void forget(UUID playerId) {
         overlaid.remove(playerId);
+        lastDrawn.remove(playerId);
+        bar.forget(playerId);
         if (overlays != null) overlays.forget(playerId);
         burnedUntil.remove(playerId);
         warnedByTitle.remove(playerId);
         meter.clear(playerId.toString());
     }
 
-    /** The storm is over (or the module stops): every overlay comes off. */
+    /** The storm is over (or the module stops): every overlay and line comes off, and nobody carries acid any more. */
     void clearAll(Collection<? extends Player> players) {
-        for (Player player : players) takeOverlay(player);
+        for (Player player : players) {
+            takeOverlay(player);
+            bar.clear(player);
+        }
         overlaid.clear();
+        lastDrawn.clear();
+        drawings.clear();
+        meter.clearAll();
         burnedUntil.clear();
         warnedByTitle.clear();
     }

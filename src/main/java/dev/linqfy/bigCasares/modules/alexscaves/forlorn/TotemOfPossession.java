@@ -4,6 +4,7 @@ import dev.linqfy.bigCasares.combat.HarmProbeEvent;
 import dev.linqfy.bigCasares.modules.alexscaves.core.enchant.ModEnchantment;
 import dev.linqfy.bigCasares.modules.alexscaves.core.enchant.ModEnchantments;
 import dev.linqfy.bigCasares.modules.alexscaves.core.mob.ModMobService;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.CustomModelData;
 import net.kyori.adventure.text.Component;
@@ -115,7 +116,7 @@ public final class TotemOfPossession implements Listener, Runnable, AutoCloseabl
             return;
         }
         if (resists(target)) {
-            player.sendActionBar(Component.text("Este ser es demasiado poderoso para ser poseído...", NamedTextColor.RED));
+            ActionBarSlot.show(player, Component.text("Este ser es demasiado poderoso para ser poseído...", NamedTextColor.RED));
             return;
         }
         bind(player, held, target);

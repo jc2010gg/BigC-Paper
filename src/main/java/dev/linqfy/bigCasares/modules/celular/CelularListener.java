@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.modules.celular;
 
 import dev.linqfy.bigCasares.module.runtime.InventoryCore;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Keyed;
@@ -106,7 +107,7 @@ final class CelularListener implements Listener {
     }
 
     private void showVideo(Player player, int index, String hint) {
-        player.sendActionBar(Component.text(service.actionBar(index), NamedTextColor.WHITE)
+        ActionBarSlot.show(player, Component.text(service.actionBar(index), NamedTextColor.WHITE)
             .append(Component.text(hint, NamedTextColor.GRAY)));
     }
 }

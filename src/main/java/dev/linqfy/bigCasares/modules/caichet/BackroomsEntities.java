@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.caichet;
 
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
@@ -154,7 +155,7 @@ final class BackroomsEntities implements Runnable, Listener {
     }
 
     void actionBar(Player player, Component text) {
-        player.sendActionBar(text);
+        ActionBarSlot.show(player, text);
     }
 
     // ------------------------------------------------------------------ susto y muerte

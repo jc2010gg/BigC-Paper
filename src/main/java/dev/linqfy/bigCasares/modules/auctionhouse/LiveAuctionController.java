@@ -3,6 +3,7 @@ package dev.linqfy.bigCasares.modules.auctionhouse;
 import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
 import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.module.runtime.PlayerDataCheckpoint;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
@@ -43,7 +44,7 @@ final class LiveAuctionController {
     private final ZoneId zone;
     private final Set<UUID> joined = new HashSet<>();
     private final NamespacedKey depositKey;
-    /** {@code Player::sendActionBar}; a parameter so the controller can be checked where Paper's audience is missing. */
+    /** {@code ActionBarSlot::show}; a parameter so the controller can be checked where Paper's audience is missing. */
     private final BiConsumer<Player, Component> actionBar;
     private final AsyncPersistence persistence;
     private final Executor mainThread;

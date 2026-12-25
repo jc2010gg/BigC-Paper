@@ -39,7 +39,7 @@ final class RellenoViaje implements Listener {
     private final Function<UUID, ClientPlatform> platforms;
     /** Pone los efectos del porro; afuera de los tests es {@link #effects}. */
     private final BiConsumer<Player, RellenoViajeSettings> effects;
-    /** Muestra un título; afuera de los tests es {@code Player#showTitle}. */
+    /** Muestra las caras; afuera de los tests es {@code TitleSlot#offer}: no tapan el título de otro módulo. */
     private final BiConsumer<Player, Title> titles;
     /** Jugador -> tick en que se termina su viaje de caras. */
     private final Map<UUID, Integer> trips = new HashMap<>();

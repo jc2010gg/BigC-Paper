@@ -7,6 +7,7 @@ import dev.linqfy.bigCasares.modules.environment.EnvironmentalVisualService;
 import dev.linqfy.bigCasares.modules.resourcepack.BukkitResourcePackGateway;
 import dev.linqfy.bigCasares.modules.resourcepack.JavaPackDelivery;
 import dev.linqfy.bigCasares.modules.tideframe.ScreenOverlays;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -100,6 +101,8 @@ final class AcidRainRuntime {
             });
         this.mobs.onMelted(hazards::onMobMelted);
         this.mobs.onPuddle(hazards::puddleAt);
+        this.mobs.acid(hazards::canHurt, hazards::afflict);
+        this.hazards.immune(AcidRainRuntime::bypasses);
         this.hazards.acidProof(gear::acidProof);
         this.hazards.openSky(player -> exposureCache.isExposed(player, tickCounter, this.settings));
         this.hud.umbrella(underUmbrella::contains);
@@ -186,7 +189,7 @@ final class AcidRainRuntime {
             // A player soaked in acid (full meter) takes half again as much.
             double damage = decision.damage() * hud.meter().damageMultiplier(player.getUniqueId().toString());
             player.damage(damage);
-            hud.burned(player, damage, storm, settings, exposure);
+            hud.burned(player, damage, storm, settings, exposure, settings.feedback().actionBar().enabled());
             applyLevelEffects(player, storm.level());
             stormService.contaminate(new AcidRainContamination(
                 player.getUniqueId().toString(),
@@ -208,10 +211,8 @@ final class AcidRainRuntime {
             return;
         }
         for (Player player : plugin.getServer().getOnlinePlayers()) updateWeather(player, storm);
-        if (settings.feedback().actionBar().enabled()) {
-            hud.tick(plugin.getServer().getOnlinePlayers(), storm, settings, this::exposureSnapshot,
-                player -> storm.worlds().isAffected(player.getWorld().getName()));
-        }
+        hud.tick(plugin.getServer().getOnlinePlayers(), storm, settings, this::exposureSnapshot,
+            player -> storm.worlds().isAffected(player.getWorld().getName()), settings.feedback().actionBar().enabled());
         if ((storm.state() == AcidRainState.WARNING || storm.state() == AcidRainState.ACTIVE)
             && settings.feedback().particles().enabled()
             && settings.feedback().visuals().enabled()
@@ -244,6 +245,10 @@ final class AcidRainRuntime {
         hazards.tick(10L, storm);
     }
 
+    void onEffectChanged(org.bukkit.event.entity.EntityPotionEffectEvent event) {
+        hazards.effectChanged(event);
+    }
+
     void onMilk(Player player) {
         hazards.onMilk(player);
     }
@@ -261,7 +266,7 @@ final class AcidRainRuntime {
         var maxHealth = player.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
         double max = maxHealth == null ? 20.0 : maxHealth.getValue();
         player.setHealth(Math.min(max, player.getHealth() + AcidRainGear.ANTACID_HEAL));
-        player.sendActionBar(Component.text("El antiácido te sacó el ácido de encima (+2❤)", NamedTextColor.AQUA));
+        ActionBarSlot.show(player, Component.text("El antiácido te sacó el ácido de encima (+2❤)", NamedTextColor.AQUA));
     }
 
     boolean onFlaskSplash(org.bukkit.entity.ThrownPotion potion, java.util.Collection<LivingEntity> affected,
@@ -298,8 +303,7 @@ final class AcidRainRuntime {
 
     void onMobAttack(LivingEntity entity, Entity victim) {
         mobs.onAttack(entity);
-        if (victim instanceof Player player && mobs.typeOf(entity) == AcidRainMobType.BRUTE
-            && player.getGameMode() != GameMode.CREATIVE && player.getGameMode() != GameMode.SPECTATOR) {
+        if (victim instanceof Player player && mobs.typeOf(entity) == AcidRainMobType.BRUTE) {
             hazards.corrodeByHit(player);
         }
     }
@@ -424,10 +428,15 @@ final class AcidRainRuntime {
         restoreWeather();
     }
 
-    private AcidRainExposureSnapshot exposureSnapshot(Player player) {
-        boolean bypass = player.hasPermission(BYPASS_PERMISSION)
+    /** No acid of any kind affects this player: the rain, the puddles, the corrosion, the flasks or the spit. */
+    static boolean bypasses(Player player) {
+        return player.hasPermission(BYPASS_PERMISSION)
             || player.getGameMode() == GameMode.CREATIVE
             || player.getGameMode() == GameMode.SPECTATOR;
+    }
+
+    private AcidRainExposureSnapshot exposureSnapshot(Player player) {
+        boolean bypass = bypasses(player);
         boolean exposed = exposureCache.isExposed(player, tickCounter, settings);
         if (exposed && !bypass && underUmbrella(player)) {
             exposed = false;
@@ -511,7 +520,6 @@ final class AcidRainRuntime {
             restoreWeather();
             if (before == AcidRainState.ENDING) tell("Pasó la lluvia ácida.", NamedTextColor.GREEN);
             hud.clearAll(plugin.getServer().getOnlinePlayers());
-            hud.meter().clearAll();
             manuallyStoppedPresentation = false;
         }
     }
@@ -628,7 +636,7 @@ final class AcidRainRuntime {
             if (type == null) {
                 continue;
             }
-            player.addPotionEffect(new org.bukkit.potion.PotionEffect(type, durationTicks, 0, true, false, true));
+            hazards.afflict(player, new org.bukkit.potion.PotionEffect(type, durationTicks, 0, true, false, true));
         }
     }
 

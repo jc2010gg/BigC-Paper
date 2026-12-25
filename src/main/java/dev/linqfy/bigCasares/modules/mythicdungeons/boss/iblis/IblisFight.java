@@ -6,6 +6,7 @@ import dev.linqfy.bigCasares.modules.mythicdungeons.boss.MythicBossSupport;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterContext;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterController;
 import dev.linqfy.bigCasares.modules.pveboss.BossEncounterRules;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.title.Title;
@@ -1055,7 +1056,7 @@ final class IblisFight implements BossEncounterController {
             }
             if (!inside.contains(id)) {
                 if (rings.stripOurs(player) > 0) {
-                    player.sendActionBar(LEGACY.deserialize("§7El anillo de Salomón vuelve a su dueño."));
+                    ActionBarSlot.show(player, LEGACY.deserialize("§7El anillo de Salomón vuelve a su dueño."));
                 }
                 ringHolders.remove(id);
             }
@@ -1295,7 +1296,7 @@ final class IblisFight implements BossEncounterController {
     private void actionBar(List<Player> players, String text) {
         Component component = LEGACY.deserialize(text);
         for (Player player : players) {
-            player.sendActionBar(component);
+            ActionBarSlot.show(player, component);
         }
     }
 
@@ -1305,7 +1306,7 @@ final class IblisFight implements BossEncounterController {
             return;
         }
         feedbackAt.put(player.getUniqueId(), tick);
-        player.sendActionBar(LEGACY.deserialize(text));
+        ActionBarSlot.show(player, LEGACY.deserialize(text));
     }
 
     private static void marker(ArmorStand stand) {

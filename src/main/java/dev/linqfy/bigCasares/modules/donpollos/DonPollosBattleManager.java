@@ -1,6 +1,7 @@
 package dev.linqfy.bigCasares.modules.donpollos;
 
 import dev.linqfy.bigCasares.module.runtime.InventoryCore;
+import dev.linqfy.bigCasares.platform.ActionBarSlot;
 import dev.linqfy.bigCasares.platform.TitleSlot;
 import io.papermc.paper.entity.LookAnchor;
 import net.kyori.adventure.bossbar.BossBar;
@@ -309,7 +310,7 @@ final class DonPollosBattleManager implements Listener {
                 bar.append(i < filled ? "▮" : "§8▮");
             }
         }
-        player.sendActionBar(text(bar.toString()));
+        ActionBarSlot.show(player, text(bar.toString()));
     }
 
     // ------------------------------------------------------------ final
