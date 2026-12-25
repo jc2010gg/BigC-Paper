@@ -60,6 +60,21 @@ public class ShopEconomyGateway {
         return economy == null ? 0.0 : economy.getBalance(player);
     }
 
+    /** The balance to show, or NaN when the economy could not answer: a screen still opens without it. */
+    double shownBalance(Player player) {
+        try {
+            return balance(player);
+        } catch (RuntimeException unavailable) {
+            return Double.NaN;
+        }
+    }
+
+    /** {@link #shownBalance} as text for a form or a menu. */
+    String shownBalanceText(Player player) {
+        double balance = shownBalance(player);
+        return Double.isFinite(balance) ? format(balance) : "no disponible";
+    }
+
     protected BigCasares plugin() {
         return plugin;
     }
