@@ -63,6 +63,57 @@ class RewardClaimsTest {
             .entries());
     }
 
+    /**
+     * The review case: the reward was paid and cleaning the ledger then blows up. The claim still ends with the reward
+     * claimed, so the caller keeps it and the next click pays nothing; only the entry stays, for an admin.
+     */
+    @Test
+    void aLedgerThatFailsAfterThePaymentNeverLeadsToASecondOne() {
+        Wallet wallet = new Wallet();
+        ledger.settleThrows = true;
+        List<MissionPlayerState> disk = new ArrayList<>();
+        var first = claim(state(Map.of("a", done("a", 120, false), "b", done("b", 30, false)), Map.of()), wallet, disk::add);
+        assertEquals(RewardClaims.Outcome.PAID, first.outcome());
+        assertEquals(2, first.count());
+        assertEquals(150.0, wallet.balance, 1e-9);
+        assertTrue(first.state().dailyAssignments().values().stream().allMatch(mission -> mission.snapshot().claimed()));
+        assertEquals(first.state(), disk.getLast(), "memory and file agree");
+
+        var second = claim(first.state(), wallet, disk::add);
+        assertEquals(0, second.count());
+        assertEquals(150.0, wallet.balance, 1e-9);
+        assertEquals(2, ledger.entries().size(), "both wait for an admin");
+        assertEquals(RewardLedger.Resolution.NOT_SAVED, RewardClaims.resolve(ledger, PLAYER, "a").resolution());
+        assertEquals(2, RewardClaims.unsettled(ledger, id -> Optional.of(state(Map.of("a", done("a", 120, false),
+            "b", done("b", 30, false)), Map.of())), (id, e) -> {}).entries().size(), "the listing survives it too");
+    }
+
+    /** The file's own ledger keeps its promise not to throw, whatever the write fails with. */
+    @Test
+    void theFileLedgerNeverThrowsWhenItCannotSettle(@TempDir Path directory) throws Exception {
+        Path file = directory.resolve("data").resolve("cobros-pendientes.yml");
+        YamlRewardLedger stored = new YamlRewardLedger(file, java.util.logging.Logger.getAnonymousLogger());
+        var entry = entry(state(Map.of("a", done("a", 120, true)), Map.of()), MissionScope.DAILY, "a", NOW);
+        stored.record(entry);
+        // A directory where the temporary file goes makes every write fail.
+        Path blocked = file.resolveSibling("cobros-pendientes.yml.tmp");
+        Files.createDirectories(blocked.resolve("ocupado"));
+        assertFalse(stored.settle(entry));
+        assertEquals(List.of(entry), stored.entries());
+    }
+
+    @Test
+    void aRewardThatIsNotANumberIsConfiguredAsZero() {
+        for (double broken : new double[] {Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY}) {
+            Wallet wallet = new Wallet();
+            var mission = done("a", broken, false);
+            assertEquals(0.0, mission.definition().reward());
+            assertDoesNotThrow(() -> MissionPanel.tip(mission.definition(), mission.snapshot()));
+            assertEquals(1, claim(state(Map.of("a", mission), Map.of()), wallet, s -> {}).count());
+            assertEquals(0.0, wallet.balance);
+        }
+    }
+
     @Test
     void anUnconfirmedDepositIsMarkedSoTheAdminKnowsWhy() {
         Wallet wallet = new Wallet();
@@ -350,6 +401,7 @@ class RewardClaimsTest {
         private final Map<String, Entry> entries = new LinkedHashMap<>();
         boolean broken;
         boolean settleFails;
+        boolean settleThrows;
 
         @Override
         public void record(Entry entry) {
@@ -359,6 +411,7 @@ class RewardClaimsTest {
 
         @Override
         public boolean settle(Entry entry) {
+            if (settleThrows) throw new IllegalStateException("unexpected");
             if (settleFails) return !entries.containsKey(key(entry));
             entries.remove(key(entry));
             return true;

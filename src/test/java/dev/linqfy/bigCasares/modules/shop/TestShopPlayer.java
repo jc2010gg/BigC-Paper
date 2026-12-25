@@ -27,7 +27,7 @@ final class TestShopPlayer {
     TestShopPlayer() {
         PlayerInventory inventory = (PlayerInventory) Proxy.newProxyInstance(PlayerInventory.class.getClassLoader(),
             new Class<?>[] {PlayerInventory.class}, (proxy, method, args) -> switch (method.getName()) {
-                case "getStorageContents" -> copy(storage);
+                case "getContents", "getStorageContents" -> copy(storage);
                 case "setStorageContents" -> {
                     ItemStack[] next = (ItemStack[]) args[0];
                     for (int i = 0; i < storage.length; i++) storage[i] = i < next.length && next[i] != null ? next[i].clone() : null;

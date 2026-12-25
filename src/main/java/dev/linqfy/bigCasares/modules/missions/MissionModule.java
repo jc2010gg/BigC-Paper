@@ -139,7 +139,15 @@ public final class MissionModule implements PluginModule {
         return enabled;
     }
 
+    static final String OPEN_PERMISSION = "bigcasares.missions.open";
+    static final String CLAIM_PERMISSION = "bigcasares.missions.claim";
+
+    /** Checks the permission itself: the command, the shop's tab and other modules all come through here. */
     public void openHud(Player player, MissionHudView view) {
+        if (!player.hasPermission(OPEN_PERMISSION)) {
+            player.sendMessage("§cNo tenés permiso para abrir las misiones.");
+            return;
+        }
         if (!enabled || hudController == null) {
             player.sendMessage("§cEl sistema de misiones no esta disponible.");
             return;
@@ -158,7 +166,7 @@ public final class MissionModule implements PluginModule {
         var panel = MissionPanel.draw(page, economyGateway.balance(player.getUniqueId()), countClaimables(state) > 0,
             (tab, index) -> navigateNative(player, tab, index),
             () -> {
-                claimMenuRewards(player);
+                claimAll(player);
                 navigateNative(player, scope, page.index());
             },
             () -> {
@@ -194,13 +202,22 @@ public final class MissionModule implements PluginModule {
         if (page != null && nativeMenus.isOpen(player, "missions")) navigateNative(player, page.scope(), page.index());
     }
 
-    /** Pays every completed mission once, for the chest menu, the command and the full-screen panel alike. */
-    public void claimAll(Player player) {
+    /**
+     * Pays every completed mission once, for the chest menu, the command and the full-screen panel alike. It checks the
+     * permission itself, so no caller can skip it.
+     *
+     * @return false when the player may not claim now (no permission, or the inventory is not ready)
+     */
+    public boolean claimAll(Player player) {
+        if (!player.hasPermission(CLAIM_PERMISSION)) {
+            player.sendMessage("§cNo tenés permiso para reclamar recompensas.");
+            return false;
+        }
         if (!AuthReadiness.requireReady(plugin, player)) {
-            return;
+            return false;
         }
         UUID id = player.getUniqueId();
-        if (!menuClaimsInProgress.add(id)) return;
+        if (!menuClaimsInProgress.add(id)) return true;
         try {
             MissionPlayerState state = getOrCreateState(player);
             RewardClaims.Result result = RewardClaims.claim(state, economyGateway, storage::save, rewardLedger, Instant.now());
@@ -239,6 +256,7 @@ public final class MissionModule implements PluginModule {
         } finally {
             menuClaimsInProgress.remove(id);
         }
+        return true;
     }
 
     /**
@@ -260,14 +278,6 @@ public final class MissionModule implements PluginModule {
 
     public String formatReward(double amount) {
         return economyGateway == null ? VaultEconomyGateway.formatFallback(amount, "$") : economyGateway.format(amount);
-    }
-
-    void claimMenuRewards(Player player) {
-        if (!player.hasPermission("bigcasares.missions.claim")) {
-            player.sendMessage("§cNo tenés permiso para reclamar recompensas.");
-            return;
-        }
-        claimAll(player);
     }
 
     public void reroll(Player player) {

@@ -110,17 +110,10 @@ public final class CopperAppleCommand implements CommandExecutor, TabCompleter {
         }
 
         if (args.length >= 2 && "reclamar".equalsIgnoreCase(args[1])) {
-            if (!sender.hasPermission("bigcasares.missions.claim")) {
-                sender.sendMessage(ChatColor.RED + "No tenes permiso para reclamar recompensas.");
-                return true;
+            // Claiming does not need the permission to open the menu: without it the rewards are paid and no menu opens.
+            if (missionModule.claimAll(player) && sender.hasPermission("bigcasares.missions.open")) {
+                missionModule.openHud(player, MissionHudView.CLAIMABLES);
             }
-            missionModule.claimAll(player);
-            missionModule.openHud(player, MissionHudView.CLAIMABLES);
-            return true;
-        }
-
-        if (!sender.hasPermission("bigcasares.missions.open")) {
-            sender.sendMessage(ChatColor.RED + "No tenes permiso para abrir el HUD de misiones.");
             return true;
         }
 

@@ -33,9 +33,10 @@ public final class ResourcePackBuilder {
     }
 
     public ResourcePackBuilder(Path sourceRoot, Path outputDirectory, List<Path> extraAssetRoots) {
-        this(sourceRoot, outputDirectory, extraAssetRoots, Files.isDirectory(sourceRoot.resolve("sources/pantalla")));
+        this(sourceRoot, outputDirectory, extraAssetRoots, false);
     }
 
+    /** @param panelsEnabled whether tideframe-ui is on: only then the pack carries the panels' font and text shader */
     ResourcePackBuilder(Path sourceRoot, Path outputDirectory, List<Path> extraAssetRoots, boolean panelsEnabled) {
         this.panelsEnabled = panelsEnabled;
         this.sourceRoot = sourceRoot.toAbsolutePath().normalize();

@@ -13,9 +13,9 @@ public final class ShopItemResolver {
     private final Function<ItemStack, Optional<String>> customIdLookup;
 
     public ShopItemResolver(CustomItemRegistry registry) {
-        // resolveItemId also reports custom ids that are no longer registered, so such a stack is never
-        // mistaken for the plain vanilla item it is built on.
-        this(registry, registry::resolveItemId);
+        // customIdentity also reports items retired from the catalog, so such a stack is never mistaken for the
+        // plain vanilla item it is built on.
+        this(registry, registry::customIdentity);
     }
 
     ShopItemResolver(CustomItemRegistry registry, Function<ItemStack, Optional<String>> customIdLookup) {

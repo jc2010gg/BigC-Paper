@@ -35,7 +35,7 @@ final class YamlRewardLedger implements RewardLedger {
         Entry previous = entries.put(key, entry);
         try {
             write();
-        } catch (IOException failure) {
+        } catch (IOException | RuntimeException failure) {
             if (previous == null) entries.remove(key);
             else entries.put(key, previous);
             throw new IllegalStateException("No se pudo guardar el cobro pendiente en " + file, failure);
@@ -50,7 +50,8 @@ final class YamlRewardLedger implements RewardLedger {
         try {
             write();
             return true;
-        } catch (IOException failure) {
+        } catch (IOException | RuntimeException failure) {
+            // Not only a full disk: a path or a security error is unchecked, and settling must never throw.
             entries.put(key, removed);
             logger.severe("No se pudo cerrar el cobro de " + entry.missionId() + " para " + entry.playerId() + " en "
                 + file + "; queda en /misiones admin pagos: " + failure);
