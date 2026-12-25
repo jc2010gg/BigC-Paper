@@ -2,11 +2,23 @@ package dev.linqfy.bigCasares.modules.tideframe;
 
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.entity.Interaction;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -54,6 +66,84 @@ class NativeMenusCatcherTest {
         var elsewhere = new Location(other, 0, 63, 0);
         assertTrue(NativeMenus.catcherHolds(NativeMenus.catcherAt(feet), feet, EYES));
         assertTrue(!NativeMenus.catcherHolds(elsewhere, feet, EYES));
+    }
+
+    /** The review case: the box was spawned but could not be shown to its player. It must not stay in the world. */
+    @Test
+    void aBoxThatCannotBeShownIsRemovedFromTheWorld() {
+        Box box = new Box();
+        box.showFails = true;
+        assertNull(NativeMenus.catcher(box.plugin, box.player, new Location(null, 0.5, 64, 0.5)));
+        assertEquals(List.of("spawn", "show", "remove"), box.calls);
+    }
+
+    @Test
+    void theBoxBelongsToItsPlayerAndIsNeverSaved() {
+        Box box = new Box();
+        Interaction catcher = NativeMenus.catcher(box.plugin, box.player, new Location(null, 0.5, 64, 0.5));
+        assertSame(box.entity, catcher);
+        assertEquals(List.of("spawn", "show"), box.calls);
+        assertEquals(Map.of("setPersistent", false, "setVisibleByDefault", false, "setResponsive", false,
+            "setInteractionWidth", NativeMenus.CATCHER_WIDTH, "setInteractionHeight", NativeMenus.CATCHER_HEIGHT), box.settings);
+    }
+
+    @Test
+    void aBoxAnotherPluginCancelsOrThatCannotSpawnLeavesNothing() {
+        Box cancelled = new Box();
+        cancelled.valid = false;
+        assertNull(NativeMenus.catcher(cancelled.plugin, cancelled.player, new Location(null, 0, 64, 0)));
+        Box refused = new Box();
+        refused.spawnFails = true;
+        assertNull(NativeMenus.catcher(refused.plugin, refused.player, new Location(null, 0, 64, 0)));
+        assertEquals(List.of("spawn"), refused.calls);
+    }
+
+    /** A world and a player that record what happens to the click box. */
+    private static final class Box {
+        final List<String> calls = new ArrayList<>();
+        final Map<String, Object> settings = new HashMap<>();
+        boolean showFails, spawnFails, valid = true;
+        final Interaction entity = proxy(Interaction.class, (proxy, method, args) -> switch (method.getName()) {
+            case "isValid" -> valid;
+            case "remove" -> {
+                calls.add("remove");
+                yield null;
+            }
+            case "equals" -> proxy == args[0];
+            case "hashCode" -> 1;
+            case "toString" -> "box";
+            default -> {
+                settings.put(method.getName(), args[0]);
+                yield null;
+            }
+        });
+        final Plugin plugin = proxy(Plugin.class, (proxy, method, args) -> switch (method.getName()) {
+            case "getLogger" -> Logger.getAnonymousLogger();
+            default -> throw new UnsupportedOperationException(method.getName());
+        });
+        final World world = proxy(World.class, (proxy, method, args) -> {
+            if (!method.getName().equals("spawn")) throw new UnsupportedOperationException(method.getName());
+            calls.add("spawn");
+            if (spawnFails) throw new IllegalStateException("protected region");
+            @SuppressWarnings("unchecked")
+            Consumer<Interaction> setup = (Consumer<Interaction>) args[2];
+            setup.accept(entity);
+            return entity;
+        });
+        final Player player = proxy(Player.class, (proxy, method, args) -> switch (method.getName()) {
+            case "getWorld" -> world;
+            case "getName" -> "Steve";
+            case "showEntity" -> {
+                calls.add("show");
+                if (showFails) throw new IllegalStateException("tracker unavailable");
+                yield null;
+            }
+            default -> throw new UnsupportedOperationException(method.getName());
+        });
+
+        private static <T> T proxy(Class<T> type, InvocationHandler handler) {
+            return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, handler));
+        }
     }
 
     /** Replays move events and applies the box rule, checking after each one that the eyes are inside the box. */

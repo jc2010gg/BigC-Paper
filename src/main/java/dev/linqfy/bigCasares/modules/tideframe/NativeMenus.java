@@ -149,12 +149,14 @@ public final class NativeMenus implements Listener {
         if(v.catcher!=null && v.catcher.isValid() && v.catcher.teleport(catcherAt(feet))) return;
         if(v.catcher!=null) v.catcher.remove();
         v.catcher=null;
-        if(!v.catcherRefused) v.catcher=catcher(v.player,feet);
+        if(!v.catcherRefused) v.catcher=catcher(plugin,v.player,feet);
         v.catcherRefused=v.catcher==null;
     }
-    private Interaction catcher(Player player,Location feet) {
+    /** Null when it could not be created and shown; nothing is left in the world then. */
+    static Interaction catcher(Plugin plugin,Player player,Location feet) {
+        Interaction catcher=null;
         try {
-            Interaction catcher=player.getWorld().spawn(catcherAt(feet),Interaction.class,box -> {
+            catcher=player.getWorld().spawn(catcherAt(feet),Interaction.class,box -> {
                 box.setPersistent(false);
                 box.setVisibleByDefault(false);
                 // Not responsive: the game neither swings the arm nor reports a left click for a right click on it.
@@ -170,7 +172,9 @@ public final class NativeMenus implements Listener {
             player.showEntity(plugin,catcher);
             return catcher;
         } catch(RuntimeException unavailable) {
-            // Without it the panel still works when a block, an entity or a held item takes the right click.
+            // Without it the panel still works when a block, an entity or a held item takes the right click. One that was
+            // spawned but could not be shown is removed: nothing would own it otherwise.
+            if(catcher!=null) catcher.remove();
             plugin.getLogger().warning("No se pudo crear la caja de clics del panel para "+player.getName()+": "+unavailable);
             return null;
         }

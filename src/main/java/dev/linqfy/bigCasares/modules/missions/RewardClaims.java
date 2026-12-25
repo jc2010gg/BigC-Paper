@@ -14,6 +14,8 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Pays a player's completed, unclaimed missions one at a time, writing each receipt before its deposit.
@@ -21,6 +23,8 @@ import java.util.function.Function;
  * claim, a reconnect or a late answer), so a reward is only deposited after its receipt was stored.
  */
 final class RewardClaims {
+    private static final Logger LOGGER = Logger.getLogger(RewardClaims.class.getName());
+
     /** How a claim run ended. */
     enum Outcome {
         /** Every pending reward was paid. */
@@ -80,7 +84,7 @@ final class RewardClaims {
                 try {
                     save.accept(receipt);
                 } catch (RuntimeException failure) {
-                    ledger.settle(entry);
+                    settle(ledger, entry);
                     return new Result(current, paid, count, Outcome.NOT_SAVED, id, true);
                 }
                 try {
@@ -96,7 +100,7 @@ final class RewardClaims {
                     }
                     // A receipt still on disk keeps its entry: if the server stops before the next save, the admin sees
                     // a claimed reward that was never paid. Once the file is fixed, the listing drops it on its own.
-                    if (withdrawn) ledger.settle(entry);
+                    if (withdrawn) settle(ledger, entry);
                     return new Result(current, paid, count, Outcome.REFUSED, id, withdrawn);
                 } catch (RuntimeException unknown) {
                     try {
@@ -106,13 +110,26 @@ final class RewardClaims {
                     }
                     return new Result(receipt, paid, count, Outcome.UNCONFIRMED, id, true);
                 }
-                ledger.settle(entry);
+                // The reward was paid: from here on nothing may keep the caller from learning that it is claimed, or the
+                // next click would pay it again. Cleaning the ledger comes after, and its failure only leaves an entry.
                 current = receipt;
                 paid += Double.isFinite(reward) && reward > 0 ? reward : 0;
                 count++;
+                settle(ledger, entry);
             }
         }
         return new Result(current, paid, count, Outcome.PAID, null, true);
+    }
+
+    /** Removes the entry if it can. An entry that stays is one more payment for an admin to check, never a second one. */
+    private static boolean settle(RewardLedger ledger, RewardLedger.Entry entry) {
+        try {
+            return ledger.settle(entry);
+        } catch (RuntimeException failure) {
+            LOGGER.log(Level.SEVERE, "No se pudo cerrar el cobro de " + entry.missionId() + " para " + entry.playerId()
+                + "; queda en /misiones admin pagos.", failure);
+            return false;
+        }
     }
 
     /**
@@ -159,7 +176,7 @@ final class RewardClaims {
                 }
             }
             MissionPlayerState state = states.getOrDefault(player, Optional.empty()).orElse(null);
-            if (!neverPaid(state, entry) || !ledger.settle(entry)) left.add(entry);
+            if (!neverPaid(state, entry) || !settle(ledger, entry)) left.add(entry);
         }
         return new RewardLedger.Pending(List.copyOf(left), Set.copyOf(unreadable));
     }
@@ -175,7 +192,7 @@ final class RewardClaims {
             .toList();
         if (matching.isEmpty()) return new RewardLedger.Settlement(RewardLedger.Resolution.NOT_FOUND, null, 0);
         RewardLedger.Entry oldest = matching.getFirst();
-        RewardLedger.Resolution resolution = ledger.settle(oldest)
+        RewardLedger.Resolution resolution = settle(ledger, oldest)
             ? RewardLedger.Resolution.CLOSED : RewardLedger.Resolution.NOT_SAVED;
         return new RewardLedger.Settlement(resolution, oldest, matching.size() - 1);
     }

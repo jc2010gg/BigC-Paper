@@ -91,8 +91,7 @@ public final class MissionHudController implements Listener {
             } else if (slot == WEEKLY_SLOT) {
                 open(player, MissionHudView.WEEKLY_LIST);
             } else if (slot == CLAIM_SLOT) {
-                module.claimAll(player);
-                open(player, MissionHudView.CLAIMABLES);
+                claim(player);
             }
             return;
         }
@@ -100,7 +99,12 @@ public final class MissionHudController implements Listener {
         if (slot == BACK_SLOT) {
             open(player, MissionHudView.MAIN_MENU);
         } else if (view == MissionHudView.CLAIMABLES && slot == CLAIM_SLOT) {
-            module.claimAll(player);
+            claim(player);
+        }
+    }
+
+    private void claim(Player player) {
+        if (module.claimAll(player)) {
             open(player, MissionHudView.CLAIMABLES);
         }
     }

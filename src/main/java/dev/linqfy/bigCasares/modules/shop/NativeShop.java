@@ -78,7 +78,8 @@ final class NativeShop {
         String title = searching ? "Resultados" : "Tienda - " + name;
         if (!searching && font.width(PixelFont.sanitize(title)) > 103) title = name;
         panel.image(ScreenArt.header(title, ScreenArt.WHITE, 104), 21, 41);
-        String balance = font.fit("$ " + ScreenArt.amount(economy.balance(player)), 36);
+        double money = economy.shownBalance(player);
+        String balance = font.fit("$ " + (Double.isFinite(money) ? ScreenArt.amount(money) : "?"), 36);
         panel.text(balance, 223 - font.width(balance), 43, ScreenArt.GOLD);
 
         for (int k = 0; k < categories.size(); k++) {
