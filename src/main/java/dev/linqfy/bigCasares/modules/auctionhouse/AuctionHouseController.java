@@ -42,6 +42,8 @@ final class AuctionHouseController {
     private final InventoryCustody custody = inFlight::contains;
     /** How an inventory is written in the records; a parameter because Paper's format needs a running server. */
     private final Function<Player, String> snapshots;
+    /** A stack as it is stored, to measure it; a parameter for the same reason. */
+    private final Function<ItemStack, byte[]> bytes;
     /** Told when a hand-over that was being saved ends, well or not: a claims screen drawn meanwhile is out of date. */
     private Consumer<Player> claimEnded = this::refreshClaims;
     /** The full-screen panels, when the tideframe-ui module offers them; the chest menus otherwise. */
@@ -53,11 +55,14 @@ final class AuctionHouseController {
 
     AuctionHouseController(Plugin plugin, Server server, AuctionHouseService<ItemStack> service, AuctionMenus menus,
                            AsyncPersistence persistence, Executor mainThread) {
-        this(plugin, server, service, menus, persistence, mainThread, AuctionHouseController::inventorySnapshot);
+        this(plugin, server, service, menus, persistence, mainThread, AuctionHouseController::inventorySnapshot,
+            ItemStack::serializeAsBytes);
     }
 
     AuctionHouseController(Plugin plugin, Server server, AuctionHouseService<ItemStack> service, AuctionMenus menus,
-                           AsyncPersistence persistence, Executor mainThread, Function<Player, String> snapshots) {
+                           AsyncPersistence persistence, Executor mainThread, Function<Player, String> snapshots,
+                           Function<ItemStack, byte[]> bytes) {
+        this.bytes = bytes;
         this.snapshots = snapshots;
         this.plugin = plugin;
         this.server = server;
@@ -118,36 +123,58 @@ final class AuctionHouseController {
         if (panels == null || !panels.openMine(player)) menus.openMine(player);
     }
 
-    void sell(Player player, long price) {
+    /**
+     * The item in the player's hand if it may leave it for a sale, or null after telling them why not. Shared by the
+     * market and the live auction, whose lots end up in the same claim box: the login is done, no other operation owns
+     * the inventory, and the item can change hands and be stored.
+     */
+    ItemStack sellableHand(Player player, String emptyHand) {
         if (!AuthReadiness.requireReady(plugin, player, custody)) {
+            return null;
+        }
+        if (inFlight.contains(player.getUniqueId())) {
+            player.sendMessage("§eTenés una operación en curso en el mercado.");
+            return null;
+        }
+        ItemStack item = InventoryCore.mainHand(player);
+        if (item == null || InventoryCore.isAir(item.getType()) || item.getAmount() <= 0) {
+            player.sendMessage(emptyHand);
+            return null;
+        }
+        if (!ItemTransferPolicy.canTrade(item)) {
+            player.sendMessage("§cEse ítem no se puede vender ni subastar.");
+            return null;
+        }
+        try {
+            InventoryPayloadLimit.requireSize(bytes.apply(item), InventoryPayloadLimit.ITEM_BYTES);
+        } catch (IllegalStateException oversized) {
+            player.sendMessage("§cEse ítem supera el tamaño permitido.");
+            return null;
+        }
+        return item;
+    }
+
+    /** Takes the player's inventory for one operation, seen by every module through {@link #custody}. */
+    boolean begin(UUID playerId) {
+        return inFlight.add(playerId);
+    }
+
+    void end(UUID playerId) {
+        inFlight.remove(playerId);
+    }
+
+    void sell(Player player, long price) {
+        ItemStack item = sellableHand(player, "§cTenés que tener en la mano el item que querés vender.");
+        if (item == null) {
             return;
         }
         UUID playerId = player.getUniqueId();
-        if (inFlight.contains(playerId)) {
-            player.sendMessage("§eTenés una operación en curso en el mercado.");
-            return;
-        }
-        ItemStack item = InventoryCore.mainHand(player);
-        if (item == null || item.getType().isAir() || item.getAmount() <= 0) {
-            player.sendMessage("§cTenés que tener en la mano el item que querés vender.");
-            return;
-        }
-        if (!ItemTransferPolicy.canTrade(item)) {
-            player.sendMessage("§cEse ítem no se puede publicar en el mercado.");
-            return;
-        }
         if (service.pendingListing(playerId).isPresent()) {
             player.sendMessage("§cTenés una publicación pendiente de revisión. Contactá a un administrador.");
             return;
         }
         String before = checkedInventorySnapshot(player);
         if (before == null) {
-            return;
-        }
-        try {
-            InventoryPayloadLimit.requireSize(item.serializeAsBytes(), InventoryPayloadLimit.ITEM_BYTES);
-        } catch (IllegalStateException oversized) {
-            player.sendMessage("§cEse ítem supera el tamaño permitido para una publicación.");
             return;
         }
         AuctionHouseService.ListingPreparation prepared = service.prepareListing(

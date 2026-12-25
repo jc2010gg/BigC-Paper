@@ -17,6 +17,8 @@ import org.bukkit.plugin.ServicePriority;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * The player market behind {@code /ah} (fixed-price listings) and the live auction behind {@code /subastas} (admin
@@ -125,11 +127,26 @@ public final class AuctionHouseModule implements PluginModule {
         // The live auction: won lots, and lots an admin takes back, go to the market's claim box.
         LiveAuctionService<ItemStack> live = new LiveAuctionService<>(
             LiveAuctionSettings.load(plugin.getConfig(), plugin.getLogger()), bank,
-            new YamlLiveAuctionStore(plugin.getDataFolder().toPath().resolve("data/live-auction.yml"), plugin.getLogger()),
-            (player, item) -> created.addClaims(player, List.of(item)), clock, plugin.getLogger());
+            new YamlLiveAuctionStore(plugin.getDataFolder().toPath().resolve("data/live-auction.yml")),
+            new LiveAuctionService.Delivery<>() {
+                @Override
+                public boolean deliver(UUID player, ItemStack item, String receipt) {
+                    return created.deliver(player, item, receipt);
+                }
+
+                @Override
+                public boolean delivered(String receipt) {
+                    return created.delivered(receipt);
+                }
+
+                @Override
+                public void retain(Set<String> open) {
+                    created.retainDeliveries(open);
+                }
+            }, clock, plugin.getLogger());
         liveController = new LiveAuctionController(plugin.getServer(), live, new LiveAuctionMenus(live, bank, clock),
             controller, clock, ZoneId.systemDefault(), new org.bukkit.NamespacedKey(plugin, "live_auction_deposit"),
-            org.bukkit.entity.Player::sendActionBar);
+            org.bukkit.entity.Player::sendActionBar, persistence, AsyncPersistence.mainThread(plugin, scope));
         attachLivePanels();
         registrations.ownCleanup("live-auction", this::detachLive);
         registrations.registerListener("live-auction-listener", new LiveAuctionListener(liveController));

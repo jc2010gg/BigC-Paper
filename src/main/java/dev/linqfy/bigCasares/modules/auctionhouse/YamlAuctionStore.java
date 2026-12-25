@@ -12,8 +12,10 @@ import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -108,7 +110,16 @@ final class YamlAuctionStore implements AuctionStore<ItemStack> {
                 }
             }
         }
-        return new AuctionSnapshot<>(yaml.getLong("next-id", 1), listings, claims, readPending(yaml, file), pendingClaims, pendingListings);
+        return new AuctionSnapshot<>(yaml.getLong("next-id", 1), listings, claims, readPending(yaml, file), pendingClaims, pendingListings,
+            readDeliveries(yaml, file));
+    }
+
+    static Set<String> readDeliveries(YamlConfiguration yaml, Path file) {
+        // Losing one of these could hand the same item over twice.
+        if (yaml.contains("live-deliveries") && !yaml.isList("live-deliveries")) {
+            throw new IllegalStateException("Invalid live deliveries in " + file);
+        }
+        return new LinkedHashSet<>(yaml.getStringList("live-deliveries"));
     }
 
     private static List<ItemStack> itemList(ConfigurationSection entry, String key) {
@@ -174,6 +185,7 @@ final class YamlAuctionStore implements AuctionStore<ItemStack> {
             entry.set("created-at", listing.createdAt().toEpochMilli());
             entry.set("expires-at", listing.expiresAt().toEpochMilli());
         }
+        if (!snapshot.deliveries().isEmpty()) yaml.set("live-deliveries", List.copyOf(snapshot.deliveries()));
         ConfigurationSection claimSection = yaml.createSection("claims");
         snapshot.claims().forEach((player, items) -> claimSection.set(player.toString(), items));
         writePending(yaml, snapshot.pendingPurchases());

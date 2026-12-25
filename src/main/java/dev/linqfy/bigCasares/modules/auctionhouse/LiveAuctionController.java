@@ -1,5 +1,7 @@
 package dev.linqfy.bigCasares.modules.auctionhouse;
 
+import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.module.runtime.PlayerDataCheckpoint;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -19,7 +21,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.logging.Level;
 
 /**
  * Glue of {@code /subastas}: who joined the event (they hear about every bid and result, even with the screen closed),
@@ -39,13 +45,19 @@ final class LiveAuctionController {
     private final NamespacedKey depositKey;
     /** {@code Player::sendActionBar}; a parameter so the controller can be checked where Paper's audience is missing. */
     private final BiConsumer<Player, Component> actionBar;
+    private final AsyncPersistence persistence;
+    private final Executor mainThread;
+    /** Deposits whose receipt is being looked up after a join. */
+    private final Set<Long> recovering = new HashSet<>();
     private LiveAuctionPanels panels;
     /** The last scheduled start that fired, as date and time, so a time opens the event once per day. */
     private LocalDateTime lastScheduled;
 
     LiveAuctionController(Server server, LiveAuctionService<ItemStack> service, LiveAuctionMenus menus,
                           AuctionHouseController market, Clock clock, ZoneId zone, NamespacedKey depositKey,
-                          BiConsumer<Player, Component> actionBar) {
+                          BiConsumer<Player, Component> actionBar, AsyncPersistence persistence, Executor mainThread) {
+        this.persistence = persistence;
+        this.mainThread = mainThread;
         this.server = server;
         this.depositKey = depositKey;
         this.actionBar = actionBar;
@@ -68,59 +80,98 @@ final class LiveAuctionController {
     }
 
     /**
-     * {@code /subastas lote agregar}: the lot is saved as a deposit, the item leaves the hand and the receipt goes into
-     * the admin's player data with that change; only then is the lot queued. Returns the queued lot, or null.
+     * {@code /subastas lote agregar}: after the market's own checks, the lot is saved as a deposit, the item leaves the
+     * hand and the receipt goes into the admin's player data with that change. The file is checked in the background,
+     * with the inventory in custody meanwhile; only then is the lot queued and {@code queued} told about it.
      */
-    LiveLot<ItemStack> deposit(Player admin, long base) {
-        ItemStack hand = admin.getInventory().getItemInMainHand();
-        if (hand.isEmpty()) {
-            admin.sendMessage("§cTené en la mano el ítem que querés subastar.");
-            return null;
-        }
+    void deposit(Player admin, long base, Consumer<LiveLot<ItemStack>> queued) {
+        UUID adminId = admin.getUniqueId();
+        ItemStack item = market.sellableHand(admin, "§cTené en la mano el ítem que querés subastar.");
+        if (item == null) return;
         // One receipt per admin in the player data: a second deposit would overwrite the first one's.
-        if (service.deposits().stream().anyMatch(pending -> pending.lot().addedBy().equals(admin.getUniqueId()))) {
+        if (service.deposits().stream().anyMatch(pending -> pending.lot().addedBy().equals(adminId))) {
             admin.sendMessage("§eTenés un lote pendiente de confirmar: salí y volvé a entrar al servidor para confirmarlo.");
-            return null;
+            return;
         }
-        dev.linqfy.bigCasares.modules.auctionhouse.LiveAuctionStore.Deposit<ItemStack> deposit;
+        if (!market.begin(adminId)) {
+            admin.sendMessage("§eTenés una operación en curso en el mercado.");
+            return;
+        }
+        LiveAuctionStore.Deposit<ItemStack> deposit;
         try {
             // Saved first: if the write fails the item never leaves the admin's hand.
-            deposit = service.prepareDeposit(admin.getUniqueId(), admin.getName(), hand.clone(), base);
+            deposit = service.prepareDeposit(adminId, admin.getName(), item, base);
         } catch (RuntimeException failure) {
+            market.end(adminId);
+            server.getLogger().log(Level.SEVERE, "[Subastas] Could not save the deposit of " + adminId, failure);
             admin.sendMessage("§cNo se pudo guardar el lote; el ítem sigue en tu mano.");
-            return null;
+            return;
         }
-        admin.getInventory().setItemInMainHand(null);
+        long lotId = deposit.lot().id();
+        PlayerDataCheckpoint.PendingSave pendingSave;
         try {
-            PlayerDataCheckpoint.save(admin, depositKey, deposit.receipt());
-        } catch (java.io.IOException | RuntimeException failure) {
-            server.getLogger().log(java.util.logging.Level.SEVERE, "[Subastas] Deposit of lot " + deposit.lot().id()
-                + " by " + admin.getUniqueId() + " waits for the player data check", failure);
-            admin.sendMessage("§eEl lote quedó pendiente: se confirma solo cuando vuelvas a entrar al servidor.");
-            return null;
+            InventoryCore.setItemInMainHand(admin, null);
+            pendingSave = PlayerDataCheckpoint.prepareSave(admin, depositKey, deposit.receipt());
+        } catch (RuntimeException failure) {
+            market.end(adminId);
+            pending(admin, lotId, failure);
+            return;
         }
-        service.confirmDeposit(deposit.lot().id());
-        return deposit.lot();
+        PlayerDataCheckpoint.confirmAsync(pendingSave, persistence).whenCompleteAsync((ignored, error) -> {
+            market.end(adminId);
+            Throwable failure = error;
+            if (failure == null) {
+                try {
+                    service.confirmDeposit(lotId);
+                } catch (RuntimeException notQueued) {
+                    failure = notQueued;
+                }
+            }
+            if (failure != null) pending(admin, lotId, failure);
+            else if (admin.isOnline()) queued.accept(deposit.lot());
+        }, mainThread);
+    }
+
+    private void pending(Player admin, long lotId, Throwable failure) {
+        server.getLogger().log(Level.SEVERE, "[Subastas] Deposit of lot " + lotId + " by " + admin.getUniqueId()
+            + " waits for the player data check", failure);
+        if (admin.isOnline()) {
+            admin.sendMessage("§eEl lote quedó pendiente: se confirma solo cuando vuelvas a entrar al servidor.");
+        }
     }
 
     /**
      * On join, when the inventory was just read from the player file: pending deposits of this admin are queued
      * (receipt in the file: the item's removal was saved with it) or dropped (no receipt: the file still has the item).
-     * Never while the player stays online (a module reload), where memory may differ from the file.
+     * Never while the player stays online (a module reload), where memory may differ from the file. The file is read in
+     * the background. Nothing here touches the inventory, and a pending deposit already refuses a new one.
      */
     void recoverDeposits(Player admin) {
         for (var deposit : service.deposits()) {
-            if (!deposit.lot().addedBy().equals(admin.getUniqueId())) continue;
-            try {
-                boolean left = PlayerDataCheckpoint.contains(admin, depositKey, deposit.receipt());
-                if (left) PlayerDataCheckpoint.confirm(admin, depositKey, deposit.receipt());
-                service.recoverDeposit(deposit.lot().id(), left);
-                admin.sendMessage(left ? "§aSe confirmó tu lote #" + deposit.lot().id() + " en la cola de subastas."
-                    : "§7Tu lote #" + deposit.lot().id() + " no llegó a guardarse; el ítem sigue siendo tuyo.");
-            } catch (java.io.IOException | RuntimeException failure) {
-                server.getLogger().log(java.util.logging.Level.SEVERE, "[Subastas] Could not check the deposit of lot "
-                    + deposit.lot().id() + " for " + admin.getUniqueId(), failure);
-            }
+            long lotId = deposit.lot().id();
+            if (!deposit.lot().addedBy().equals(admin.getUniqueId()) || !recovering.add(lotId)) continue;
+            PlayerDataCheckpoint.containsAsync(admin, depositKey, deposit.receipt(), persistence)
+                .thenCompose(present -> Boolean.TRUE.equals(present)
+                    ? PlayerDataCheckpoint.confirmAsync(admin, depositKey, deposit.receipt(), persistence).thenApply(ignored -> true)
+                    : CompletableFuture.completedFuture(false))
+                .whenCompleteAsync((left, error) -> {
+                    recovering.remove(lotId);
+                    Throwable failure = error;
+                    if (failure == null) {
+                        try {
+                            service.recoverDeposit(lotId, left);
+                        } catch (RuntimeException notSaved) {
+                            failure = notSaved;
+                        }
+                    }
+                    if (failure != null) {
+                        server.getLogger().log(Level.SEVERE, "[Subastas] Could not check the deposit of lot " + lotId
+                            + " for " + admin.getUniqueId(), failure);
+                    } else if (admin.isOnline()) {
+                        admin.sendMessage(left ? "§aSe confirmó tu lote #" + lotId + " en la cola de subastas."
+                            : "§7Tu lote #" + lotId + " no llegó a guardarse; el ítem sigue siendo tuyo.");
+                    }
+                }, mainThread);
         }
     }
 
@@ -179,6 +230,8 @@ final class LiveAuctionController {
             case STALE -> Component.text(lotId >= 0 && service.view().lot() != null && service.view().lot().id() != lotId
                 ? "Ese lote ya terminó; mirá el que está en puja." : "La puja cambió: ahora el mínimo es "
                 + AuctionFormat.money(result.minimum()) + ".", NamedTextColor.YELLOW);
+            case AT_LIMIT -> Component.text("La puja ya llegó al máximo de " + AuctionFormat.money(service.settings().maxBid())
+                + ".", NamedTextColor.YELLOW);
             case TOO_LOW -> Component.text("La puja mínima es " + AuctionFormat.money(result.minimum()) + ".", NamedTextColor.RED);
             case TOO_HIGH -> Component.text("La puja máxima es " + AuctionFormat.money(service.settings().maxBid()) + ".",
                 NamedTextColor.RED);
@@ -306,7 +359,8 @@ final class LiveAuctionController {
                         : "Un admin cerró la subasta.", NamedTextColor.WHITE)));
                 joined.clear();
             }
-            case EXTENDED -> { }
+            // The bid that extended the lot already redrew every screen, with the new end.
+            case EXTENDED -> { return; }
         }
         refresh();
     }

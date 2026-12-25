@@ -25,20 +25,21 @@ public record LiveAuctionSettings(
     public static final String SECTION = "live-auction";
 
     public LiveAuctionSettings {
-        countdown = atLeast(countdown, Duration.ZERO, Duration.ofSeconds(30));
-        lotDuration = atLeast(lotDuration, Duration.ofSeconds(10), Duration.ofSeconds(60));
-        extendTo = atLeast(extendTo, Duration.ZERO, Duration.ofSeconds(15));
-        if (extendTo.compareTo(lotDuration) > 0) extendTo = lotDuration;
-        pause = atLeast(pause, Duration.ZERO, Duration.ofSeconds(5));
+        // The upper bounds stop a typo (an extra zero) from holding an event open for days.
+        countdown = within(countdown, Duration.ZERO, Duration.ofHours(1), Duration.ofSeconds(30));
+        lotDuration = within(lotDuration, Duration.ofSeconds(10), Duration.ofHours(1), Duration.ofSeconds(60));
+        extendTo = within(extendTo, Duration.ZERO, lotDuration, Duration.ofSeconds(15));
+        pause = within(pause, Duration.ZERO, Duration.ofMinutes(5), Duration.ofSeconds(5));
         incrementPercent = Math.clamp(incrementPercent, 0, 100);
         minIncrement = Math.max(1, minIncrement);
         maxBid = Math.max(1, maxBid);
         schedule = schedule == null ? List.of() : List.copyOf(schedule);
     }
 
-    private static Duration atLeast(Duration value, Duration minimum, Duration fallback) {
-        if (value == null || value.isNegative()) return fallback;
-        return value.compareTo(minimum) < 0 ? minimum : value;
+    private static Duration within(Duration value, Duration minimum, Duration maximum, Duration fallback) {
+        Duration wanted = value == null || value.isNegative() ? fallback : value;
+        if (wanted.compareTo(maximum) > 0) return maximum;
+        return wanted.compareTo(minimum) < 0 ? minimum : wanted;
     }
 
     public static LiveAuctionSettings defaults() {

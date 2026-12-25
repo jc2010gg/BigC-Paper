@@ -86,9 +86,9 @@ final class LiveAuctionMenus {
                 LiveAuctionService.Outcome<ItemStack> outcome = view.outcome();
                 if (outcome != null) {
                     ItemStack shown = outcome.lot().item().clone();
-                    lore(shown, List.of(outcome.sold()
-                        ? "§aVendido a " + outcome.winnerName() + " por " + AuctionFormat.money(outcome.amount())
-                        : outcome.review() ? "§eEn revisión de un admin" : "§7Sin vender: vuelve a la cola",
+                    lore(shown, List.of(outcome.review() ? "§eEn revisión de un admin"
+                        : outcome.sold() ? "§aVendido a " + outcome.winnerName() + " por " + AuctionFormat.money(outcome.amount())
+                        : "§7Sin vender: vuelve a la cola",
                         "§7" + (view.number() >= view.total() ? "Era el último lote." : "El próximo sale en " + LiveAuctionPanels.clock(left))));
                     inventory.setItem(SLOT_LOT, shown);
                 }
@@ -116,7 +116,8 @@ final class LiveAuctionMenus {
         ItemStack shown = view.lot().item().clone();
         lore(shown, lines);
         holder.inventory.setItem(SLOT_LOT, shown);
-        if (leading || blocked) return;
+        boolean atLimit = view.minimum() > service.settings().maxBid();
+        if (leading || blocked || atLimit) return;
         holder.seen = leader == null ? 0 : leader.amount();
         holder.lot = view.lot().id();
         holder.minimum = view.minimum();

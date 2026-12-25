@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.auctionhouse;
 
+import dev.linqfy.bigCasares.module.runtime.AsyncPersistence;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import org.bukkit.Bukkit;
@@ -57,7 +58,7 @@ class LiveAuctionControllerTest {
         balances.put(beto.id, 5_000L);
         LiveAuctionService<ItemStack> service = new LiveAuctionService<>(new LiveAuctionSettings(Duration.ofSeconds(10),
             Duration.ofSeconds(60), Duration.ofSeconds(15), Duration.ofSeconds(5), 5, 10, 100_000, true, List.of()),
-            bank(), new MemoryStore(), (player, item) -> { }, clock, null);
+            bank(), new MemoryStore(), (player, item, receipt) -> true, clock, null);
         service.addLot(ADMIN, "Admin", new ItemStack(Material.DIAMOND), 100);
         service.open();
         clock.now = clock.now.plusSeconds(10);
@@ -67,7 +68,7 @@ class LiveAuctionControllerTest {
         controller = new LiveAuctionController(Bukkit.getServer(), service, new LiveAuctionMenus(service, bank(), clock),
             null, clock, ZoneOffset.UTC, new NamespacedKey("bigcasares", "test_deposit"),
             (player, message) -> actionBars.computeIfAbsent(player.getName(), name -> new ArrayList<>())
-                .add(((TextComponent) message).content()));
+                .add(((TextComponent) message).content()), AsyncPersistence.direct(), Runnable::run);
     }
 
     @AfterEach
@@ -98,6 +99,14 @@ class LiveAuctionControllerTest {
         assertEquals(1, beto.redraws, "the other spectator sees the new leading bid");
         assertEquals("Pujaste $100. Se cobra solo si ganás.", actionBars.get("Ana").getLast());
         assertTrue(actionBars.get("Beto").getLast().startsWith("Ana pujó $100 por "), actionBars.get("Beto").toString());
+    }
+
+    @Test
+    void aBidThatExtendsTheLotStillRedrawsEachScreenOnce() {
+        clock.now = clock.now.plusSeconds(55);
+        assertTrue(controller.bid(ana.player, 100, -1));
+        assertEquals(1, ana.redraws);
+        assertEquals(1, beto.redraws);
     }
 
     /** A player watching the lot: counts how often its screen is redrawn. */

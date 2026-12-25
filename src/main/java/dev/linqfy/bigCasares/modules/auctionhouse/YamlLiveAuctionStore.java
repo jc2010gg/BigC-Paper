@@ -1,5 +1,6 @@
 package dev.linqfy.bigCasares.modules.auctionhouse;
 
+import dev.linqfy.bigCasares.module.runtime.InventoryCore;
 import dev.linqfy.bigCasares.module.runtime.PlayerDataCheckpoint;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -13,17 +14,14 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.logging.Logger;
 
 /** Keeps the live auction in {@code data/live-auction.yml}: the lot queue in order and the sales under review. */
 final class YamlLiveAuctionStore implements LiveAuctionStore<ItemStack> {
 
     private final Path file;
-    private final Logger logger;
 
-    YamlLiveAuctionStore(Path file, Logger logger) {
+    YamlLiveAuctionStore(Path file) {
         this.file = file;
-        this.logger = logger;
     }
 
     @Override
@@ -37,11 +35,14 @@ final class YamlLiveAuctionStore implements LiveAuctionStore<ItemStack> {
             throw new IllegalStateException("Could not read " + file, failure);
         }
         List<LiveLot<ItemStack>> queue = new ArrayList<>();
-        for (Object entry : yaml.getMapList("queue")) {
+        List<?> entries = yaml.getList("queue");
+        if (yaml.contains("queue") && entries == null) throw new IllegalStateException("Invalid queue in " + file);
+        for (Object entry : entries == null ? List.of() : entries) {
             try {
                 queue.add(readLot(section(entry)));
             } catch (RuntimeException invalid) {
-                warn("Skipping invalid lot: " + invalid.getMessage());
+                // A queued lot is an admin's item: skipping it would erase it with the next save.
+                throw new IllegalStateException("Invalid lot in the queue of " + file + ": " + invalid.getMessage(), invalid);
             }
         }
         List<LiveReview<ItemStack>> reviews = new ArrayList<>();
@@ -131,12 +132,8 @@ final class YamlLiveAuctionStore implements LiveAuctionStore<ItemStack> {
         if (entry == null) throw new IllegalArgumentException("missing lot");
         Object raw = entry.get("item");
         ItemStack item = raw instanceof ItemStack stack ? stack : null;
-        if (item == null || item.getType().isAir()) throw new IllegalArgumentException("missing item");
+        if (item == null || InventoryCore.isAir(item.getType())) throw new IllegalArgumentException("missing item");
         return new LiveLot<>(entry.getLong("id"), item, entry.getLong("base"),
             UUID.fromString(entry.getString("added-by", "")), entry.getString("added-by-name"));
-    }
-
-    private void warn(String message) {
-        if (logger != null) logger.warning("[Subastas] " + message);
     }
 }

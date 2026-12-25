@@ -134,7 +134,7 @@ class AuctionClaimFlowTest {
     private AuctionHouseController controllerFromDisk() {
         AuctionHouseService<ItemStack> service = service();
         AuctionHouseController controller = new AuctionHouseController(plugin, server, service, null,
-            AsyncPersistence.direct(), mainThread::add, who -> "inventory");
+            AsyncPersistence.direct(), mainThread::add, who -> "inventory", item -> new byte[0]);
         controller.onClaimEnded(who -> redrawnWith.add(controller.claimState(who.getUniqueId())));
         return controller;
     }
