@@ -121,22 +121,20 @@ final class LiveAuctionCommand implements CommandExecutor, TabCompleter {
                 player.sendMessage("§cEl precio base máximo es " + AuctionFormat.money(service().settings().maxBid()) + ".");
                 return;
             }
-            LiveLot<ItemStack> lot = controller.deposit(player, base);
-            if (lot == null) return;
-            player.sendMessage("§aLote #" + lot.id() + " en cola: " + AuctionPanels.name(lot.item()) + " con base "
-                + AuctionFormat.money(base) + ". Hay " + service().queue().size() + " lotes.");
+            controller.deposit(player, base, lot -> player.sendMessage("§aLote #" + lot.id() + " en cola: "
+                + AuctionFormat.itemName(lot.item()) + " con base " + AuctionFormat.money(base) + ". Hay "
+                + service().queue().size() + " lotes."));
             return;
         }
         if (action.equals("quitar") && args.length == 3) {
             try {
                 long id = Long.parseLong(args[2].replace("#", ""));
                 var removed = service().removeLot(id);
-                sender.sendMessage(removed.isPresent()
-                    ? "§aQuitaste el lote #" + id + "; quedó para reclamar de " + removed.get().addedByName() + "."
-                    : "§cNo hay un lote #" + id + " en espera (el que está en puja no se puede quitar).");
-                if (removed.isPresent() && service().reviews().stream().anyMatch(review -> review.lot().id() == id)) {
-                    sender.sendMessage("§eNo se pudo dejar en su caja de reclamos; quedó en revisión: §f/subastas lotes");
-                }
+                boolean review = service().reviews().stream().anyMatch(open -> open.lot().id() == id);
+                sender.sendMessage(removed.isEmpty()
+                    ? "§cNo hay un lote #" + id + " en espera (el que está en puja no se puede quitar)."
+                    : review ? "§eQuitaste el lote #" + id + ", pero su entrega quedó en revisión: §f/subastas lotes"
+                    : "§aQuitaste el lote #" + id + "; quedó para reclamar de " + removed.get().addedByName() + ".");
             } catch (NumberFormatException invalid) {
                 sender.sendMessage("§cId inválido: " + args[2]);
             } catch (RuntimeException failure) {
@@ -155,14 +153,16 @@ final class LiveAuctionCommand implements CommandExecutor, TabCompleter {
         }
         try {
             boolean yes = !args[3].equalsIgnoreCase("no");
-            switch (service().resolve(Long.parseLong(args[1]), args[2], yes)) {
-                case RESOLVED -> {
+            LiveAuctionService.ResolveStatus status = service().resolve(Long.parseLong(args[1]), args[2], yes);
+            switch (status) {
+                case RESOLVED, ALREADY_DELIVERED -> {
                     sender.getServer().getLogger().info("[Subastas] " + sender.getName() + " resolved lot " + args[1]
                         + " receipt " + args[2] + " as " + (yes ? "yes" : "no"));
-                    sender.sendMessage("§aRevisión registrada.");
+                    sender.sendMessage(status == LiveAuctionService.ResolveStatus.RESOLVED ? "§aRevisión registrada."
+                        : "§eEse ítem ya figura como dejado en la caja de reclamos: se cerró sin entregarlo otra vez.");
                 }
                 case NOT_FOUND -> sender.sendMessage("§cNo hay una venta en revisión con ese lote y recibo.");
-                case FAILED -> sender.sendMessage("§cNo se pudo entregar el ítem; la venta sigue en revisión.");
+                case FAILED -> sender.sendMessage("§cNo se pudo entregar o guardar; la venta sigue en revisión. Repetirlo no entrega dos veces.");
             }
         } catch (NumberFormatException invalid) {
             sender.sendMessage("§cLote inválido: " + args[1]);

@@ -565,11 +565,11 @@ permissions:
     description: Force forex market cycles and 50/50 flips with /forex admin
     default: op
   bigcasares.auctionhouse.use:
-    description: Browse, buy and sell on the auction house with /ah
+    description: Comprar, vender y reclamar en el mercado de jugadores con /ah
     default: true
 
   bigcasares.auctionhouse.admin:
-    description: Remove any auction house listing with /ah quitar
+    description: Quitar cualquier publicación del mercado de jugadores con /ah quitar
     default: op
     children:
       bigcasares.auctionhouse.use: true

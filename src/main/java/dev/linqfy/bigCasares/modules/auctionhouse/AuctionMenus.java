@@ -122,6 +122,14 @@ final class AuctionMenus {
         return display;
     }
 
+    /** The hand-over ended: the claims button of an open market menu shows what is left. */
+    void claimEnded(Player player) {
+        Inventory open = player.getOpenInventory().getTopInventory();
+        if (open.getHolder() instanceof AuctionMenuHolder holder && holder.view() != AuctionMenuHolder.View.CONFIRM) {
+            open.setItem(SLOT_CLAIMS, claimsButton(player));
+        }
+    }
+
     private ItemStack claimsButton(Player player) {
         int waiting = service.claims(player.getUniqueId()).size();
         return button(Material.ENDER_CHEST, "§dReclamar items",

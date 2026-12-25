@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static dev.linqfy.bigCasares.modules.auctionhouse.LiveAuctionService.BidStatus.ALREADY_WINNING;
+import static dev.linqfy.bigCasares.modules.auctionhouse.LiveAuctionService.BidStatus.AT_LIMIT;
 import static dev.linqfy.bigCasares.modules.auctionhouse.LiveAuctionService.BidStatus.BLOCKED;
 import static dev.linqfy.bigCasares.modules.auctionhouse.LiveAuctionService.BidStatus.NOT_BIDDING;
 import static dev.linqfy.bigCasares.modules.auctionhouse.LiveAuctionService.BidStatus.OK;
@@ -40,6 +41,7 @@ class LiveAuctionServiceTest {
     private final MemoryStore store = new MemoryStore();
     private final Map<UUID, List<String>> claims = new HashMap<>();
     private final List<LiveAuctionService.Event<String>> events = new ArrayList<>();
+    private final Set<String> delivered = new HashSet<>();
     private boolean failDelivery;
     private LiveAuctionService<String> service;
 
@@ -56,12 +58,30 @@ class LiveAuctionServiceTest {
     }
 
     private LiveAuctionService<String> create() {
-        LiveAuctionService<String> created = new LiveAuctionService<>(settings, bank, store, (player, item) -> {
-            if (failDelivery) throw new IllegalStateException("claim box unavailable");
-            claims.computeIfAbsent(player, key -> new ArrayList<>()).add(item);
-        }, clock, null);
+        LiveAuctionService<String> created = new LiveAuctionService<>(settings, bank, store, new ClaimBox(), clock, null);
         created.listener(events::add);
         return created;
+    }
+
+    /** The market's side: the item and its receipt are stored together, and outlive a restart of the auction. */
+    private final class ClaimBox implements LiveAuctionService.Delivery<String> {
+        @Override
+        public boolean deliver(UUID player, String item, String receipt) {
+            if (failDelivery) throw new IllegalStateException("claim box unavailable");
+            if (!delivered.add(receipt)) return false;
+            claims.computeIfAbsent(player, key -> new ArrayList<>()).add(item);
+            return true;
+        }
+
+        @Override
+        public boolean delivered(String receipt) {
+            return delivered.contains(receipt);
+        }
+
+        @Override
+        public void retain(Set<String> open) {
+            delivered.retainAll(open);
+        }
     }
 
     private void queue(String... items) {
@@ -254,6 +274,125 @@ class LiveAuctionServiceTest {
         failDelivery = false;
         assertEquals(LiveAuctionService.ResolveStatus.RESOLVED, service.resolve(review.lot().id(), review.receipt(), false));
         assertEquals(List.of("espada"), claims.get(ANA));
+    }
+
+    /**
+     * The review case: the item reached the claim box and removing the sale from the disk failed. It is not announced as
+     * finished, stays under review, and neither an admin's answer nor a restart hands the item over again.
+     */
+    @Test
+    void aSaleDeliveredButNotClosedOnDiskIsNeverDeliveredTwice() {
+        queue("espada");
+        openAndStart();
+        service.bid(ANA, "Ana", 400, -1);
+        store.failAfter = 2; // "charging" and "paid" are saved; closing the sale is not
+        endLot();
+        store.failAfter = -1;
+        assertEquals(List.of("espada"), claims.get(ANA));
+        assertEquals(LiveReview.Phase.DELIVERING, store.saved.reviews().getFirst().phase());
+        assertEquals(1, service.reviews().size(), "memory does not forget what the disk still has");
+        assertTrue(service.view().outcome().review());
+        assertFalse(happened(LiveAuctionService.EventKind.SOLD));
+        assertTrue(happened(LiveAuctionService.EventKind.REVIEW));
+
+        // A restart finds the receipt in the claim box and closes the sale by itself.
+        var before = store.saved;
+        assertTrue(create().reviews().isEmpty());
+        assertTrue(store.saved.reviews().isEmpty());
+        assertEquals(List.of("espada"), claims.get(ANA));
+
+        // Without a restart, an admin who answers "it did not arrive" does not hand it over again either.
+        store.saved = before;
+        delivered.add(service.reviews().getFirst().receipt());
+        LiveReview<String> review = service.reviews().getFirst();
+        store.fail = true;
+        assertEquals(LiveAuctionService.ResolveStatus.FAILED, service.resolve(review.lot().id(), review.receipt(), false));
+        store.fail = false;
+        assertEquals(LiveAuctionService.ResolveStatus.ALREADY_DELIVERED,
+            service.resolve(review.lot().id(), review.receipt(), false));
+        assertEquals(List.of("espada"), claims.get(ANA));
+        assertTrue(store.saved.reviews().isEmpty());
+    }
+
+    @Test
+    void anAnswerThatCannotBeSavedChangesNothing() {
+        queue("espada");
+        openAndStart();
+        service.bid(ANA, "Ana", 400, -1);
+        bank.throwOnWithdraw = true;
+        endLot();
+        LiveReview<String> review = service.reviews().getFirst();
+        store.fail = true;
+        assertEquals(LiveAuctionService.ResolveStatus.FAILED, service.resolve(review.lot().id(), review.receipt(), false));
+        assertTrue(service.queue().isEmpty(), "offered again only once the disk forgets the sale");
+        assertEquals(List.of(review), service.reviews());
+        store.fail = false;
+        assertEquals(LiveAuctionService.ResolveStatus.RESOLVED, service.resolve(review.lot().id(), review.receipt(), false));
+        assertEquals(List.of("espada"), service.queue().stream().map(LiveLot::item).toList());
+    }
+
+    @Test
+    void aFailedDeliveryIsAnnouncedAsAReviewAndNotAsASale() {
+        queue("espada");
+        openAndStart();
+        service.bid(ANA, "Ana", 400, -1);
+        failDelivery = true;
+        endLot();
+        assertFalse(happened(LiveAuctionService.EventKind.SOLD));
+        assertTrue(happened(LiveAuctionService.EventKind.REVIEW));
+    }
+
+    @Test
+    void aLotTakenBackWhoseClosingCannotBeSavedIsNotGivenTwice() {
+        queue("espada");
+        store.failAfter = 1;
+        assertTrue(service.removeLot(service.queue().getFirst().id()).isPresent());
+        store.failAfter = -1;
+        assertEquals(List.of("espada"), claims.get(ADMIN));
+        assertEquals(1, service.reviews().size());
+        assertTrue(create().reviews().isEmpty());
+        assertEquals(List.of("espada"), claims.get(ADMIN));
+    }
+
+    @Test
+    void aConfirmedDepositThatCannotBeSavedStaysPending() {
+        var deposit = service.prepareDeposit(ADMIN, "Admin", "espada", 100);
+        store.fail = true;
+        assertThrows(IllegalStateException.class, () -> service.confirmDeposit(deposit.lot().id()));
+        assertTrue(service.queue().isEmpty());
+        assertEquals(List.of(deposit), service.deposits(), "the check on the next join queues it");
+        store.fail = false;
+        service.recoverDeposit(deposit.lot().id(), true);
+        assertEquals(List.of("espada"), service.queue().stream().map(LiveLot::item).toList());
+    }
+
+    @Test
+    void theLastBidCanAlwaysReachTheMaximumAndNothingGoesAboveIt() {
+        queue("espada");
+        openAndStart();
+        assertEquals(OK, service.bid(ANA, "Ana", 99_000, -1).status());
+        assertEquals(100_000, service.minimum(), "5 % more would be $103950, over the largest bid allowed");
+        assertEquals(100_000, service.minimumAfter(4));
+        assertEquals(OK, service.bid(BETO, "Beto", 100_000, -1).status());
+        assertEquals(AT_LIMIT, service.bid(ANA, "Ana", 100_000, -1).status());
+        assertEquals(ALREADY_WINNING, service.bid(BETO, "Beto", 100_000, -1).status());
+    }
+
+    @Test
+    void timesAreKeptWithinReason() {
+        var huge = Duration.ofSeconds(Long.MAX_VALUE);
+        var bounded = new LiveAuctionSettings(huge, huge, huge, huge, 5, 10, 100, true, List.of());
+        assertEquals(Duration.ofHours(1), bounded.countdown());
+        assertEquals(Duration.ofHours(1), bounded.lotDuration());
+        assertEquals(Duration.ofHours(1), bounded.extendTo());
+        assertEquals(Duration.ofMinutes(5), bounded.pause());
+        var negative = new LiveAuctionSettings(Duration.ofSeconds(-1), null, Duration.ofSeconds(-1), null, 5, 10, 100, true, List.of());
+        assertEquals(LiveAuctionSettings.defaults().lotDuration(), negative.lotDuration());
+        assertEquals(LiveAuctionSettings.defaults().extendTo(), negative.extendTo());
+    }
+
+    private boolean happened(LiveAuctionService.EventKind kind) {
+        return events.stream().anyMatch(event -> event.kind() == kind);
     }
 
     @Test

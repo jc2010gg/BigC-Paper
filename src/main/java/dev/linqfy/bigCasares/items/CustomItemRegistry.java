@@ -16,6 +16,10 @@ import java.util.Optional;
 
 public final class CustomItemRegistry {
 
+    /** Marks other modules put on plain vanilla stacks to follow them; they do not make the stack a custom item. */
+    private static final java.util.Set<String> TRACKING_KEYS =
+        java.util.Set.of("item_uid", "end_event_drop", "end_event_drop_owner");
+
     private final Map<Integer, CustomItem> itemsByModelData = new LinkedHashMap<>();
     private final Map<String, CustomItem> itemsById = new LinkedHashMap<>();
     private final CatalogItemStackFactory stackFactory;
@@ -134,6 +138,38 @@ public final class CustomItemRegistry {
             return canonicalId;
         }
         return findByLegacyItemStack(itemStack).map(CustomItem::getId);
+    }
+
+    /**
+     * What a stack says it is, for callers that must never take a custom item for the vanilla one it is built on.
+     * {@link #resolveItemId} only knows items of the active catalog; this also reports a stack whose item was retired
+     * from it, an item of another module and a stack with its own model. Empty only for a plain vanilla stack.
+     */
+    public Optional<String> customIdentity(ItemStack itemStack) {
+        if (itemStack == null || !itemStack.hasItemMeta()) {
+            return Optional.empty();
+        }
+        var meta = itemStack.getItemMeta();
+        var data = meta.getPersistentDataContainer();
+        String rawId = data.get(stackFactory.itemIdKey(), PersistentDataType.STRING);
+        if (rawId != null) {
+            return Optional.of(normalizeId(rawId));
+        }
+        Optional<String> known = resolveItemId(itemStack);
+        if (known.isPresent()) {
+            return known;
+        }
+        for (NamespacedKey key : data.getKeys()) {
+            if (key.getNamespace().equals(stackFactory.itemIdKey().getNamespace()) && !TRACKING_KEYS.contains(key.getKey())) {
+                return Optional.of(key.toString());
+            }
+        }
+        if (meta.hasItemModel()) {
+            return Optional.of("item_model:" + meta.getItemModel());
+        }
+        // The whole component: a model can also be chosen by text, flags or colours, without any number.
+        return meta.hasCustomModelDataComponent() || meta.hasCustomModelData()
+            ? Optional.of("custom_model_data") : Optional.empty();
     }
 
     public CatalogItemStackFactory stackFactory() {

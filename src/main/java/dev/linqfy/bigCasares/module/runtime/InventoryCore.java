@@ -124,7 +124,7 @@ public final class InventoryCore {
         return false;
     }
 
-    private static boolean isAir(org.bukkit.Material material) {
+    public static boolean isAir(org.bukkit.Material material) {
         return material == null
             || material == org.bukkit.Material.AIR
             || material == org.bukkit.Material.CAVE_AIR

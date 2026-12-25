@@ -170,10 +170,10 @@ final class LiveAuctionPanels {
 
         LiveBid leader = view.leader();
         if (leader == null) {
-            AuctionPanels.pair(panel, "Base: ", AuctionFormat.money(view.lot().base()), 48, 77, 98, ScreenArt.GOLD);
+            AuctionPanels.money(panel, "Base: ", view.lot().base(), 48, 77, 98, ScreenArt.GOLD);
             AuctionPanels.pair(panel, "Líder: ", "nadie", 150, 77, 86, ScreenArt.GRAY);
         } else {
-            AuctionPanels.pair(panel, "Puja actual: ", AuctionFormat.money(leader.amount()), 48, 77, 98, ScreenArt.GOLD);
+            AuctionPanels.money(panel, "Puja actual: ", leader.amount(), 48, 77, 98, ScreenArt.GOLD);
             AuctionPanels.pair(panel, "Líder: ", leader.name(), 150, 77, 86, ScreenArt.WHITE);
         }
         boolean leading = leader != null && leader.bidder().equals(player.getUniqueId());
@@ -182,15 +182,16 @@ final class LiveAuctionPanels {
         // The left column ends where "Pujas" starts (x 150): short states, the buttons' tooltips explain the rest.
         if (blocked) panel.text("No podés pujar", 48, 88, ScreenArt.RED);
         else if (leading) panel.text("Vas ganando", 48, 88, ScreenArt.GREEN);
-        else if (mine > 0) panel.text(FONT.fit("Te superaron: " + AuctionFormat.money(mine), 98), 48, 88, ScreenArt.RED);
-        else panel.text(FONT.fit("Mínimo: " + AuctionFormat.money(view.minimum()), 98), 48, 88, ScreenArt.GRAY);
+        else if (mine > 0) panel.text("Te superaron: " + AuctionFormat.shortest(mine, 98 - FONT.width("Te superaron: ")), 48, 88, ScreenArt.RED);
+        else panel.text("Mínimo: " + AuctionFormat.shortest(view.minimum(), 98 - FONT.width("Mínimo: ")), 48, 88, ScreenArt.GRAY);
         history(panel, view);
 
         long seen = leader == null ? 0 : leader.amount();
         long lotId = view.lot().id();
-        boolean enabled = !blocked && !leading;
-        String reason = blocked ? "No pagaste un lote ganado" : leading ? "Ya vas ganando" : null;
         long minimum = view.minimum();
+        boolean atLimit = minimum > service().settings().maxBid();
+        boolean enabled = !blocked && !leading && !atLimit;
+        String reason = blocked ? "No pagaste un lote ganado" : leading ? "Ya vas ganando" : atLimit ? "Llegó a la puja máxima" : null;
         long raised = service().minimumAfter(4);
         // Three equal buttons across the window, 4 px apart (x 48 to 236).
         bidButton(panel, 48, minimum, enabled, reason, () -> controller.bid(player, minimum, seen, lotId));
@@ -203,10 +204,10 @@ final class LiveAuctionPanels {
         if (outcome == null) return;
         lot(panel, outcome.lot().item());
         if (view.number() < view.total()) hidden(panel, 214, 52, "Próximo lote", "Se revela en " + clock(left));
-        String result = outcome.review() && !outcome.sold() ? "En revisión de un admin"
+        String result = outcome.review() ? "En revisión de un admin"
             : outcome.sold() ? "Vendido a " + outcome.winnerName() + " por " + AuctionFormat.money(outcome.amount())
             : "Sin vender: vuelve a la cola";
-        int colour = outcome.sold() ? ScreenArt.GREEN : outcome.review() ? ScreenArt.YELLOW : ScreenArt.GRAY;
+        int colour = outcome.review() ? ScreenArt.YELLOW : outcome.sold() ? ScreenArt.GREEN : ScreenArt.GRAY;
         panel.text(FONT.fit(result, 186), 48, 81, colour);
         panel.text(FONT.fit(view.number() >= view.total() ? "Era el último lote." : "El próximo sale en " + clock(left) + ".", 186),
             48, 92, ScreenArt.GRAY);

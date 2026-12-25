@@ -27,19 +27,31 @@ public final class LiveAuctionService<I> {
 
     public enum State { IDLE, COUNTDOWN, BIDDING, PAUSE }
 
-    public enum BidStatus { OK, NOT_BIDDING, BLOCKED, ALREADY_WINNING, STALE, TOO_LOW, TOO_HIGH }
+    public enum BidStatus { OK, NOT_BIDDING, BLOCKED, ALREADY_WINNING, STALE, TOO_LOW, TOO_HIGH, AT_LIMIT }
 
     /** {@code minimum} is the least bid accepted right now (useful after {@code TOO_LOW} or {@code STALE}). */
     public record BidResult(BidStatus status, long minimum) { }
 
     public enum OpenStatus { OPENED, ALREADY_OPEN, EMPTY_QUEUE }
 
-    public enum ResolveStatus { RESOLVED, NOT_FOUND, FAILED }
+    /** {@code ALREADY_DELIVERED}: closed too, but the item had been handed over before and was not given again. */
+    public enum ResolveStatus { RESOLVED, ALREADY_DELIVERED, NOT_FOUND, FAILED }
 
-    /** Puts a won (or removed) item in a player's claim box; throws when it could not be stored. */
+    /**
+     * Puts a won (or removed) item in a player's claim box. The receipt is stored with the item in the same write, so
+     * the same sale is never handed over twice, even if this side could not record that it was.
+     */
     @FunctionalInterface
     public interface Delivery<I> {
-        void deliver(UUID player, I item);
+        /** Returns false when that receipt was already handed over (nothing is added); throws when it was not stored. */
+        boolean deliver(UUID player, I item, String receipt);
+
+        default boolean delivered(String receipt) {
+            return false;
+        }
+
+        /** These receipts are the only ones still under review: the marks of the others can go. */
+        default void retain(Set<String> open) { }
     }
 
     public enum EventKind { OPENED, LOT_STARTED, BID, EXTENDED, SOLD, UNSOLD, NON_PAYER, REVIEW, ENDED, CLOSED, STORAGE_ERROR }
@@ -100,6 +112,43 @@ public final class LiveAuctionService<I> {
         for (LiveReview<I> review : reviews) highest = Math.max(highest, review.lot().id());
         for (LiveAuctionStore.Deposit<I> deposit : deposits) highest = Math.max(highest, deposit.lot().id());
         nextId = Math.max(snapshot.nextId(), highest + 1);
+        settleDelivered();
+    }
+
+    /** A sale still "delivering" on disk whose item did reach the claim box (the last write failed): it is over. */
+    private void settleDelivered() {
+        delivery.retain(openReceipts());
+        for (LiveReview<I> review : List.copyOf(reviews)) {
+            if (review.phase() == LiveReview.Phase.DELIVERING && delivery.delivered(review.receipt())) finish(review, false);
+        }
+    }
+
+    private Set<String> openReceipts() {
+        Set<String> open = new HashSet<>();
+        for (LiveReview<I> review : reviews) open.add(review.receipt());
+        return open;
+    }
+
+    /**
+     * Takes a decided sale out of the review list, and puts its lot back in the queue if asked. When that cannot be
+     * saved nothing changes and the review stays: the disk still has it, so forgetting it here would bring it back after
+     * a restart, to be decided (and delivered) again.
+     */
+    private boolean finish(LiveReview<I> review, boolean requeue) {
+        int index = reviews.indexOf(review);
+        reviews.remove(index);
+        if (requeue) queue.add(review.lot());
+        try {
+            store.save(snapshot());
+        } catch (RuntimeException failure) {
+            reviews.add(index, review);
+            if (requeue) queue.remove(review.lot());
+            log("Lot " + review.lot().id() + " was decided but that could not be saved (receipt " + review.receipt()
+                + "); it stays under review", failure);
+            return false;
+        }
+        delivery.retain(openReceipts());
+        return true;
     }
 
     public LiveAuctionSettings settings() {
@@ -171,13 +220,23 @@ public final class LiveAuctionService<I> {
         return deposit;
     }
 
-    /** The item left the admin with the receipt saved: the lot joins the queue. */
+    /**
+     * The item left the admin with the receipt saved: the lot joins the queue. Throws when that could not be saved; the
+     * deposit then stays pending, for the check on the admin's next join.
+     */
     public boolean confirmDeposit(long id) {
         LiveAuctionStore.Deposit<I> deposit = deposit(id);
         if (deposit == null) return false;
-        deposits.remove(deposit);
+        int index = deposits.indexOf(deposit);
+        deposits.remove(index);
         queue.add(deposit.lot());
-        saveQuietly();
+        try {
+            store.save(snapshot());
+        } catch (RuntimeException failure) {
+            queue.remove(deposit.lot());
+            deposits.add(index, deposit);
+            throw failure;
+        }
         return true;
     }
 
@@ -223,16 +282,20 @@ public final class LiveAuctionService<I> {
         }
         // A lot already offered in this event keeps counting for its numbering ("Lote 3 de 6").
         if (!offered.contains(lot.id())) eventLots.remove(lot.id());
-        try {
-            delivery.deliver(lot.addedBy(), lot.item());
-        } catch (RuntimeException failure) {
-            log("Lot " + lot.id() + " was taken out of the queue but not delivered (receipt " + returning.receipt() + ")", failure);
-            emit(EventKind.REVIEW, null, lot.addedByName(), 0);
-            return Optional.of(lot);
-        }
-        reviews.remove(returning);
-        saveQuietly();
+        if (!deliverAndFinish(returning)) emit(EventKind.REVIEW, null, lot.addedByName(), 0);
         return Optional.of(lot);
+    }
+
+    /** True once the item is in the claim box and the disk no longer has the sale; otherwise it stays under review. */
+    private boolean deliverAndFinish(LiveReview<I> review) {
+        try {
+            delivery.deliver(review.bidder(), review.lot().item(), review.receipt());
+        } catch (RuntimeException failure) {
+            log("Lot " + review.lot().id() + " was not delivered to " + review.bidder() + " (receipt " + review.receipt() + ")",
+                failure);
+            return false;
+        }
+        return finish(review, false);
     }
 
     public OpenStatus open() {
@@ -303,16 +366,15 @@ public final class LiveAuctionService<I> {
             }
             review = delivering;
         }
+        boolean again = false;
         try {
-            if (deliver) delivery.deliver(review.bidder(), review.lot().item());
+            if (deliver) again = !delivery.deliver(review.bidder(), review.lot().item(), review.receipt());
         } catch (RuntimeException failure) {
             log("Could not deliver reviewed lot " + lotId, failure);
             return ResolveStatus.FAILED;
         }
-        reviews.remove(review);
-        if (requeue) queue.add(review.lot());
-        saveQuietly();
-        return ResolveStatus.RESOLVED;
+        if (!finish(review, requeue)) return ResolveStatus.FAILED;
+        return again ? ResolveStatus.ALREADY_DELIVERED : ResolveStatus.RESOLVED;
     }
 
     // ---------------------------------------------------------------- players
@@ -338,6 +400,7 @@ public final class LiveAuctionService<I> {
         if (blocked.contains(bidder)) return new BidResult(BidStatus.BLOCKED, minimum);
         LiveBid leader = leader();
         if (leader != null && leader.bidder().equals(bidder)) return new BidResult(BidStatus.ALREADY_WINNING, minimum);
+        if (minimum > settings.maxBid()) return new BidResult(BidStatus.AT_LIMIT, minimum);
         if (seen >= 0 && seen != (leader == null ? 0 : leader.amount())) return new BidResult(BidStatus.STALE, minimum);
         if (amount > settings.maxBid()) return new BidResult(BidStatus.TOO_HIGH, minimum);
         if (amount < minimum) return new BidResult(BidStatus.TOO_LOW, minimum);
@@ -365,16 +428,20 @@ public final class LiveAuctionService<I> {
             long increment = settings.increment(amount);
             amount = amount > Long.MAX_VALUE - increment ? Long.MAX_VALUE : amount + increment;
         }
-        return amount;
+        return Math.max(minimum(), Math.min(amount, settings.maxBid()));
     }
 
-    /** The least bid accepted now: the opening price, or the leader plus the increment. */
+    /**
+     * The least bid accepted now: the opening price, or the leader plus the increment. The last step before the largest
+     * bid allowed may be a shorter one; above it (the leader already bid it) nobody can bid any more.
+     */
     public long minimum() {
         if (current == null) return 0;
         LiveBid leader = leader();
         if (leader == null) return current.base();
         long increment = settings.increment(leader.amount());
-        return leader.amount() > Long.MAX_VALUE - increment ? Long.MAX_VALUE : leader.amount() + increment;
+        long next = leader.amount() > Long.MAX_VALUE - increment ? Long.MAX_VALUE : leader.amount() + increment;
+        return leader.amount() < settings.maxBid() ? Math.min(next, settings.maxBid()) : next;
     }
 
     public View<I> view() {
@@ -474,19 +541,10 @@ public final class LiveAuctionService<I> {
                 pause(now, new Outcome<>(lot, true, true, candidate.name(), candidate.amount()));
                 return;
             }
-            boolean review = false;
-            try {
-                delivery.deliver(candidate.bidder(), lot.item());
-                reviews.remove(delivering);
-                saveQuietly();
-            } catch (RuntimeException failure) {
-                review = true;
-                log("Lot " + lot.id() + " was paid by " + candidate.bidder() + " but not delivered (receipt "
-                    + delivering.receipt() + ")", failure);
-                emit(EventKind.REVIEW, lot, candidate.name(), candidate.amount());
-            }
-            emit(EventKind.SOLD, lot, candidate.name(), candidate.amount());
-            pause(now, new Outcome<>(lot, true, review, candidate.name(), candidate.amount()));
+            // "Sold, claim it" is only said once it can be claimed and nothing is left to decide.
+            boolean done = deliverAndFinish(delivering);
+            emit(done ? EventKind.SOLD : EventKind.REVIEW, lot, candidate.name(), candidate.amount());
+            pause(now, new Outcome<>(lot, true, !done, candidate.name(), candidate.amount()));
             return;
         }
         if (queue.remove(lot)) {

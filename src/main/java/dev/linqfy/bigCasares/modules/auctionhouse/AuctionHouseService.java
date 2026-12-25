@@ -5,10 +5,12 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -42,6 +44,8 @@ public final class AuctionHouseService<I> {
     private final Map<Long, AuctionPurchase> pendingPurchases = new LinkedHashMap<>();
     private final Map<UUID, AuctionClaim<I>> pendingClaims = new LinkedHashMap<>();
     private final Map<Long, AuctionListingHold> pendingListings = new LinkedHashMap<>();
+    /** Receipts of live auction deliveries whose sale may still be under review there; saved with the claim boxes. */
+    private final Set<String> deliveries = new LinkedHashSet<>();
     private long nextId;
     private boolean storageFaulted;
 
@@ -56,6 +60,7 @@ public final class AuctionHouseService<I> {
         pendingPurchases.putAll(snapshot.pendingPurchases());
         pendingClaims.putAll(snapshot.pendingClaims());
         pendingListings.putAll(snapshot.pendingListings());
+        deliveries.addAll(snapshot.deliveries());
         nextId = snapshot.nextId();
     }
 
@@ -370,6 +375,30 @@ public final class AuctionHouseService<I> {
         claims.put(player, combined);
     }
 
+    /**
+     * Puts an item in the claim box and its receipt in the same write. Returns false, adding nothing, when that receipt
+     * was already delivered.
+     */
+    public boolean deliver(UUID player, I item, String receipt) {
+        if (!deliveries.add(receipt)) return false;
+        try {
+            addClaims(player, List.of(item));
+        } catch (RuntimeException failure) {
+            deliveries.remove(receipt);
+            throw failure;
+        }
+        return true;
+    }
+
+    public boolean delivered(String receipt) {
+        return deliveries.contains(receipt);
+    }
+
+    /** Forgets every delivery but these. The next write carries it; a mark that outlives its sale does no harm. */
+    public void retainDeliveries(Set<String> open) {
+        deliveries.retainAll(open);
+    }
+
     private void saveChecked() {
         saveSafely(new AuctionSnapshot<>(nextId, List.copyOf(listings.values()), claims, pendingPurchases, pendingClaims, pendingListings));
     }
@@ -377,7 +406,7 @@ public final class AuctionHouseService<I> {
     private void saveSafely(AuctionSnapshot<I> snapshot) {
         if (storageFaulted) throw new IllegalStateException("Auction storage needs reconciliation after a failed write");
         try {
-            store.saveListing(snapshot);
+            store.saveListing(snapshot.withDeliveries(deliveries));
         } catch (RuntimeException failure) {
             storageFaulted = true;
             throw failure;

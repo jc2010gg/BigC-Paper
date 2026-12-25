@@ -46,6 +46,7 @@ public final class ShopService {
     private final AsyncPersistence persistence;
     private final Executor mainThread;
     private final Logger logger;
+    private final StackCodec codec;
     private final Set<UUID> inFlight = new LinkedHashSet<>();
     private final InventoryCustody custody;
     private boolean closing;
@@ -85,6 +86,41 @@ public final class ShopService {
         Executor mainThread,
         InventoryCustody registeredCustody
     ) {
+        this(resolver, economy, postGrantEnforcer, plugin, store, persistence, mainThread, registeredCustody,
+            StackCodec.PAPER);
+    }
+
+    /** How stacks are written in the journal. Paper's format needs a running server, so tests bring their own. */
+    interface StackCodec {
+        String encode(ItemStack[] items);
+
+        ItemStack[] decode(String data);
+
+        StackCodec PAPER = new StackCodec() {
+            @Override
+            public String encode(ItemStack[] items) {
+                return InventoryPayloadLimit.encodeInventory(items);
+            }
+
+            @Override
+            public ItemStack[] decode(String data) {
+                return ItemStack.deserializeItemsFromBytes(Base64.getDecoder().decode(data));
+            }
+        };
+    }
+
+    ShopService(
+        ShopItemResolver resolver,
+        ShopEconomyGateway economy,
+        ToIntFunction<Player> postGrantEnforcer,
+        Plugin plugin,
+        ShopTransactionStore store,
+        AsyncPersistence persistence,
+        Executor mainThread,
+        InventoryCustody registeredCustody,
+        StackCodec codec
+    ) {
+        this.codec = Objects.requireNonNull(codec, "codec");
         this.plugin = plugin;
         this.resolver = Objects.requireNonNull(resolver, "resolver");
         this.economy = Objects.requireNonNull(economy, "economy");
@@ -877,7 +913,7 @@ public final class ShopService {
             return;
         }
         for (ItemStack item : items) {
-            if (item == null || item.getType().isAir()) {
+            if (item == null || AIR.contains(item.getType())) {
                 continue;
             }
             if (!InventoryCore.addItem(player, item).isEmpty()) {
@@ -1164,7 +1200,7 @@ public final class ShopService {
     private boolean canAcceptDelivery(Player player, ItemStack[] items) {
         int stacks = 0;
         for (ItemStack item : items) {
-            if (item == null || item.getType().isAir()) {
+            if (item == null || AIR.contains(item.getType())) {
                 continue;
             }
             if (!InventoryLimitModule.allowsDelivery(plugin, player, item)) {
@@ -1177,14 +1213,14 @@ public final class ShopService {
         }
         if (stacks == 1) {
             for (ItemStack item : items) {
-                if (item != null && !item.getType().isAir()) {
+                if (item != null && !AIR.contains(item.getType())) {
                     return InventoryCore.canFit(player, item);
                 }
             }
         }
         int empty = 0;
         for (ItemStack slot : InventoryCore.storage(player)) {
-            if (slot == null || slot.getType().isAir()) {
+            if (slot == null || AIR.contains(slot.getType())) {
                 empty++;
             }
         }
@@ -1239,15 +1275,15 @@ public final class ShopService {
         return takenStacks.toArray(ItemStack[]::new);
     }
 
-    private static String encodeItems(ItemStack[] items) {
-        return InventoryPayloadLimit.encodeInventory(items);
+    private String encodeItems(ItemStack[] items) {
+        return codec.encode(items);
     }
 
-    private static ItemStack[] decodeItems(String data) {
-        return ItemStack.deserializeItemsFromBytes(Base64.getDecoder().decode(data));
+    private ItemStack[] decodeItems(String data) {
+        return codec.decode(data);
     }
 
-    private static String encodeInventorySnapshot(Player player) {
-        return InventoryPayloadLimit.encodeInventory(InventoryCore.snapshot(player));
+    private String encodeInventorySnapshot(Player player) {
+        return codec.encode(InventoryCore.snapshot(player));
     }
 }

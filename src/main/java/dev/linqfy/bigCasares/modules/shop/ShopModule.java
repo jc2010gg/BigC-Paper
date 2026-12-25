@@ -295,7 +295,7 @@ public final class ShopModule implements PluginModule {
             "categories",
             "§6§lTienda BigCasares",
             "§7Elegí una categoría",
-            economyGateway.format(economyGateway.balance(player)),
+            economyGateway.shownBalanceText(player),
             catalog.categories().stream()
                 .map(category -> new ShopViewItem(category.id(), category.name(), "", "", null, true))
                 .toList()
@@ -316,14 +316,14 @@ public final class ShopModule implements PluginModule {
             category.id(),
             category.name(),
             "§7Tocá un objeto para comprarlo",
-            economyGateway.format(economyGateway.balance(player)),
+            economyGateway.shownBalanceText(player),
             category.entries().stream().map(entry -> new ShopViewItem(
                 entry.id(),
                 entry.displayName() == null ? entry.id() : entry.displayName(),
                 String.join("\n", entry.lore()),
                 economyGateway.format(entry.buyPrice()),
                 null,
-                economyGateway.has(player, entry.buyPrice())
+                economyGateway.shownBalance(player) >= entry.buyPrice()
             )).toList()
         );
         BukkitRuntimeRegistrations activeRegistrations = registrations;

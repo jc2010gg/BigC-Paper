@@ -130,6 +130,8 @@ auction-house:
 # el siguiente no se ve hasta que se decide el actual. Se cobra al ganador cuando termina el lote; si no le alcanza,
 # el lote pasa al siguiente que pujó. Lo ganado va a la caja de reclamos del mercado. Usa el mismo Vault que /ah.
 # La cola de lotes se guarda en data/live-auction.yml.
+# Para operadores: /subastas ya no abre el mercado de precio fijo. El mercado es /ah o /mercado (permiso
+# bigcasares.auctionhouse.use); las subastas usan bigcasares.subastas.use y bigcasares.subastas.admin.
 live-auction:
   # Segundos entre /subastas abrir (o un horario) y el primer lote.
   countdown-seconds: 30

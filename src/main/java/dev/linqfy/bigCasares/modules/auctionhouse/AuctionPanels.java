@@ -32,9 +32,11 @@ import org.bukkit.inventory.meta.PotionMeta;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * The player market (the auction-house module: fixed prices, no bidding) as full-screen panels for Java players with
@@ -62,7 +64,11 @@ final class AuctionPanels {
     private final Clock clock;
     /** Shared by every player: a listing's names are normalized once, not on every page of every search. */
     private final AuctionPanelPage.SearchKeys<ItemStack> searchKeys = new AuctionPanelPage.SearchKeys<>(AuctionPanels::name);
+    /** The claims screen each player has open, to redraw it when the hand-over it shows ends. */
+    private final Map<UUID, ClaimsView> claimsViews = new HashMap<>();
     private boolean active = true;
+
+    private record ClaimsView(Panel panel, int page) { }
 
     AuctionPanels(BigCasares plugin, NativeMenus menus, AuctionHouseController controller, AuctionBank bank, Clock clock) {
         this.plugin = plugin;
@@ -111,7 +117,7 @@ final class AuctionPanels {
     private boolean showBrowse(Player player, Browse view) {
         var page = AuctionPanelPage.browse(service().active(), view.sort(), view.query(), view.page(), searchKeys);
         boolean searching = !view.query().isBlank();
-        Panel panel = frame(player, TAB_BROWSE, false, searching ? "Búsqueda" : "Mercado", 46, true);
+        Panel panel = frame(player, TAB_BROWSE, false, searching ? "Buscar" : "Mercado", 46, true);
 
         PixelImage sort = new PixelImage(54, 11).button(0, 0, 54, 11);
         panel.image(ScreenArt.fitted(sort, view.sort().label, ScreenArt.WHITE), 68, 41);
@@ -201,12 +207,12 @@ final class AuctionPanels {
         long after = balance - listing.price();
         pair(panel, "Vendedor: ", listing.sellerName(), 48, 77, 96, ScreenArt.WHITE);
         pair(panel, "Vence en: ", remaining(listing), 148, 77, 88, ScreenArt.WHITE);
-        pair(panel, "Precio: ", AuctionFormat.money(listing.price()), 48, 88, 96, ScreenArt.GOLD);
-        if (after >= 0) pair(panel, "Te queda: ", AuctionFormat.money(after), 148, 88, 88, ScreenArt.GREEN);
-        else pair(panel, "Te faltan: ", AuctionFormat.money(-after), 148, 88, 88, ScreenArt.RED);
+        money(panel, "Precio: ", listing.price(), 48, 88, 96, ScreenArt.GOLD);
+        if (after >= 0) money(panel, "Te queda: ", after, 148, 88, 88, ScreenArt.GREEN);
+        else money(panel, "Te faltan: ", -after, 148, 88, 88, ScreenArt.RED);
 
         boolean affordable = after >= 0;
-        button(panel, 48, 99, 86, "Comprar " + AuctionFormat.money(listing.price()), affordable,
+        button(panel, 48, 99, 86, "Comprar " + AuctionFormat.shortest(listing.price(), 82 - FONT.width("Comprar ")), affordable,
             affordable ? null : "No te alcanza el saldo", () -> confirmBuy(player, panel, listing, back));
         button(panel, 148, 99, 50, "Volver", true, null, () -> navigateBrowse(player, panel, back));
         return menus.show(player, panel);
@@ -316,9 +322,10 @@ final class AuctionPanels {
             String raw = response.getText("price");
             long price;
             try {
-                price = AuctionFormat.parsePrice(raw == null ? "" : raw);
+                price = AuctionFormat.typedPrice(raw);
             } catch (NumberFormatException | ArithmeticException invalid) {
-                player.sendActionBar(Component.text("Precio inválido: " + raw, NamedTextColor.RED));
+                player.sendActionBar(Component.text("Precio inválido. Escribí un número entero, por ejemplo 1500 o 2k.",
+                    NamedTextColor.RED));
                 return;
             }
             controller.sell(player, price);
@@ -330,7 +337,7 @@ final class AuctionPanels {
             .base(DialogBase.builder(Component.text("Publicar en el mercado")).canCloseWithEscape(true).pause(false)
                 .body(List.of(DialogBody.item(shown).build(), DialogBody.plainMessage(Component.text(limits))))
                 .inputs(List.of(DialogInput.text("price", Component.text("Precio (por ejemplo 1500 o 2k)"))
-                    .maxLength(16).build())).build())
+                    .maxLength(AuctionFormat.PRICE_LENGTH).build())).build())
             .type(DialogType.confirmation(ActionButton.create(Component.text("Publicar"), null, 100, submit),
                 ActionButton.create(Component.text("Cancelar"), null, 100, null)))));
     }
@@ -338,8 +345,16 @@ final class AuctionPanels {
     // ---------------------------------------------------------------- claims
 
     private boolean showClaims(Player player, int requested) {
-        List<ItemStack> items = service().claims(player.getUniqueId());
-        boolean reviewing = service().hasPendingClaim(player.getUniqueId());
+        AuctionPanelPage.ClaimState state = controller.claimState(player.getUniqueId());
+        boolean delivering = state == AuctionPanelPage.ClaimState.DELIVERING;
+        // Handed over already: listing them until the save ends would look as if nothing had been claimed.
+        List<ItemStack> items = delivering ? List.of() : service().claims(player.getUniqueId());
+        String waiting = switch (state) {
+            case DELIVERING -> "Guardando tu entrega...";
+            case REVIEW -> "Tu entrega está en revisión";
+            case EMPTY -> "No tenés ítems para reclamar";
+            case READY -> null;
+        };
         var page = AuctionPanelPage.of(items, requested);
         Panel panel = frame(player, TAB_CLAIMS, false, "Para reclamar", 90, false);
         int buttonX = 27 + FONT.width("Para reclamar");
@@ -349,8 +364,7 @@ final class AuctionPanels {
             buttonX += FONT.width(count) + 5;
         }
         int claimX = buttonX;
-        button(panel, claimX, 41, 74, "Reclamar todo", !items.isEmpty() && !reviewing,
-            reviewing ? "Tu entrega está en revisión" : items.isEmpty() ? "No hay nada para reclamar" : null, () -> {
+        button(panel, claimX, 41, 74, "Reclamar todo", state == AuctionPanelPage.ClaimState.READY, waiting, () -> {
                 if (!current(player, panel)) return;
                 controller.claim(player);
                 navigateClaims(player, panel, 0);
@@ -363,8 +377,16 @@ final class AuctionPanels {
             add(lines, colours, "Se entrega con Reclamar todo", ScreenArt.GRAY);
             slot(panel, i, item, -1, ScreenArt.GRAY, lines, colours, right -> { });
         }
-        if (page.rows().isEmpty()) empty(panel, reviewing ? "Tu entrega está en revisión" : "No tenés ítems para reclamar");
-        return menus.show(player, panel);
+        if (page.rows().isEmpty()) empty(panel, waiting == null ? "No tenés ítems para reclamar" : waiting);
+        if (!menus.show(player, panel)) return false;
+        claimsViews.put(player.getUniqueId(), new ClaimsView(panel, page.number()));
+        return true;
+    }
+
+    /** The hand-over ended: a claims screen drawn while it was being saved shows what is left. */
+    void claimEnded(Player player) {
+        ClaimsView view = claimsViews.get(player.getUniqueId());
+        if (view != null) navigateClaims(player, view.panel(), view.page());
     }
 
     private void navigateClaims(Player player, Panel source, int page) {
@@ -377,6 +399,7 @@ final class AuctionPanels {
     /** The window with the heading, the balance and the tabs (browse, mine, claims, and the shop shortcut). */
     private Panel frame(Player player, int tab, boolean detail, String title, int titleWidth, boolean balance) {
         Panel panel = new Panel(Panel.Kind.AUCTIONS, tab, Panel.AUCTION_TABS, detail);
+        panel.onClose(() -> claimsViews.remove(player.getUniqueId()));
         panel.image(ScreenArt.header(title, ScreenArt.WHITE, titleWidth), 21, 41);
         if (balance) {
             String money = FONT.fit("$ " + ScreenArt.amount(bank.balance(player.getUniqueId())), 36);
@@ -452,7 +475,7 @@ final class AuctionPanels {
     }
 
     static void button(Panel panel, int x, int y, int w, String label, boolean enabled, String reason, Runnable action) {
-        PixelImage face = enabled ? new PixelImage(w, 11).button(0, 0, w, 11) : disabledFace(w);
+        PixelImage face = enabled ? new PixelImage(w, 11).button(0, 0, w, 11) : ScreenArt.disabledButton(w);
         panel.image(ScreenArt.fitted(face, label, enabled ? ScreenArt.WHITE : DISABLED_TEXT), x, y);
         if (enabled) {
             panel.hover(x, y, w, 11, ScreenArt.fitted(hoverFace(w), label, ScreenArt.WHITE), x, y);
@@ -464,14 +487,6 @@ final class AuctionPanels {
         }
     }
 
-    /**
-     * A button that cannot be pressed, sunk into the window. Its lit rim runs just under the label: a grey as light as
-     * the label's made the rim read as an underline ("_Pujar_$110_"), so it is kept well darker.
-     */
-    private static PixelImage disabledFace(int w) {
-        return new PixelImage(w, 11).button(0, 0, w, 11, 0x1b1b19, 0x0c0c0b, 0x2f2f2d);
-    }
-
     static PixelImage hoverFace(int w) {
         return new PixelImage(w, 11).button(0, 0, w, 11, 0x77777a, 0xa0a09c, 0x3a3a38);
     }
@@ -481,6 +496,16 @@ final class AuctionPanels {
         int labelWidth = FONT.width(fittedLabel);
         panel.text(fittedLabel, x, y, ScreenArt.GRAY);
         if (labelWidth < width) panel.text(FONT.fit(value, width - labelWidth), x + labelWidth, y, colour);
+    }
+
+    /** An amount after its label; one too long to be read whole is shortened ("$2B") and its tooltip gives it exactly. */
+    static void money(Panel panel, String label, long amount, int x, int y, int width, int colour) {
+        String exact = AuctionFormat.money(amount);
+        String shown = AuctionFormat.shortest(amount, width - FONT.width(label));
+        pair(panel, label, shown, x, y, width, colour);
+        if (shown.equals(exact)) return;
+        PixelImage tip = ScreenArt.tooltip(List.of(exact), List.of(colour));
+        panel.hover(x, y - 1, width, 9, tip, Math.clamp(x, 14, 242 - tip.width()), y - 1 - tip.height());
     }
 
     static void empty(Panel panel, String message) {
